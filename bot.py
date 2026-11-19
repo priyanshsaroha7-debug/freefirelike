@@ -2901,11 +2901,11 @@ async def autorm_cmd(update, context):
         auto_like_ids.clear()
         save_auto_like()
         await update.effective_message.reply_text(
-            f"⚡ 𝗘𝗥𝗜𝗫 𝗖𝗟𝗘𝗔𝗥𝗘𝗗\n"
+            f"⚡ 𝗘𝗥𝗜𝗫 𝗔𝗨𝗧𝗢𝗟𝗜𝗞𝗘 𝗖𝗟𝗘𝗔𝗥𝗘𝗗\n"
             f"━━━━━━━━━━━━━━\n"
             f"🗑️ Deleted: {count} UIDs\n"
             f"📂 Active: {len(auto_like_ids)}\n"
-            f"👑 @UK_ERIX"
+            f"👑 Owner: @UK_ERIX"
         )
         return
 
@@ -2925,12 +2925,12 @@ async def autorm_cmd(update, context):
     save_auto_like()
 
     await update.effective_message.reply_text(
-        f"🗑️ UID REMOVED SUCCESSFULLY\\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━\\n"
-        f"🆔 UID: {uid}\\n"
-        f"✅ Removed from Auto-Like list\\n"
-        f"👑 Owner: @UK_ERIX"
-    )
+            f"⚡ 𝗘𝗥𝗜𝗫 𝗔𝗨𝗧𝗢𝗟𝗜𝗞𝗘 𝗥𝗘𝗠𝗢𝗩𝗘𝗗\n"
+            f"━━━━━━━━━━━━━━\n"
+            f"🗑️ Deleted: {uid}\n"
+            f"📂 Status: Removed\n"
+            f"👑 Owner: @UK_ERIX"
+        )
 
 
 from zoneinfo import ZoneInfo
