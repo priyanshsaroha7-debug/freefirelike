@@ -82,44 +82,54 @@ def clock_lines(w, wide):
         out.append(pad + "\033[1m" + _c(_CLOCK_ICE[r]) + row + _R)
     return out
 
+
 def print_banner():
-    """উপরে অনেক বড় বরফ-রঙের ERIX + নিচে বড় লাইভ ঘড়ির জায়গা।
-       রিটার্ন: (ঘড়ির শুরুর রো, wide?) — টার্মিনাল না হলে None।"""
+    """Large red ERIX LIKE startup banner with live clock space."""
     try:
-        if not sys.stdout.isatty(): return None
-        size = shutil.get_terminal_size((40, 24))
-        w, rows = size.columns, size.lines
-        wide = w >= 72                          # বড় স্ক্রিনে ডাবল চওড়া
-        hs = 2 if wide else 1                   # আড়াআড়ি স্কেল
-        vs = 2 if (wide and rows >= 30) else 1  # লম্বালম্বি স্কেল
-        base = [" ".join(_FONT[ch][r] for ch in "ERIX") for r in range(5)]
-        art = []
-        for r, line in enumerate(base):
-            big = _stretch(line, hs)
-            art += [(big, _ICE[r])] * vs
-        bw = len(art[0][0])
-        pad = " " * max(0, (w - bw) // 2)
+        if not sys.stdout.isatty():
+            return None
+
+        w, rows = shutil.get_terminal_size((40, 24))
+        red = "\033[1;38;5;196m"
+        white = "\033[1;97m"
+        reset = "\033[0m"
+
+        art = [
+            "███████╗██████╗ ██╗██╗  ██╗",
+            "██╔════╝██╔══██╗██║╚██╗██╔╝",
+            "█████╗  ██████╔╝██║ ╚███╔╝",
+            "██╔══╝  ██╔══██╗██║ ██╔██╗",
+            "███████╗██║  ██║██║██╔╝ ██╗",
+            "╚══════╝╚═╝  ╚═╝╚═╝╚═╝  ╚═╝",
+            "",
+            "██╗     ██╗██╗  ██╗███████╗",
+            "██║     ██║██║ ██╔╝██╔════╝",
+            "██║     ██║█████╔╝ █████╗",
+            "██║     ██║██╔═██╗ ██╔══╝",
+            "███████╗██║██║  ██╗███████╗",
+            "╚══════╝╚═╝╚═╝  ╚═╝╚══════╝",
+        ]
+
         lines = [""]
-        top = "❄ " + "─" * 3 + " ✦ " + "─" * 3 + " ❄"
-        lines.append(" " * max(0, (w - len(top)) // 2) + _c(117) + top + _R)
+        for line in art:
+            if line:
+                pad = " " * max(0, (w - len(line)) // 2)
+                lines.append(pad + red + line + reset)
+            else:
+                lines.append("")
+
+        tag = "⚡ TELEGRAM AUTO LIKE BOT ⚡"
         lines.append("")
-        n = len(art)
-        for i, (line, col) in enumerate(art):
-            # vs=2 হলে উপর→নিচে আরও মসৃণ গ্রেডিয়েন্ট
-            col = _ICE[min(len(_ICE) - 1, i * len(_ICE) // n)]
-            lines.append(pad + "\033[1m" + _c(col) + line + _R)
-        tag = "❄  L I K E   B O T  ❄"
+        lines.append(" " * max(0, (w - len(tag)) // 2) + white + tag + reset)
         lines.append("")
-        lines.append(" " * max(0, (w - len(tag)) // 2) + _c(159) + tag + _R)
-        bot = "─" * min(bw, w - 2)
-        lines.append(" " * max(0, (w - len(bot)) // 2) + _c(75) + bot + _R)
+        clock_row = len(lines) + 1
+        lines += [""] * 5
         lines.append("")
-        clock_row = len(lines) + 1              # ১-ভিত্তিক রো নম্বর
-        lines += [""] * 5                       # ঘড়ির জায়গা
-        lines.append("")
+
         sys.stdout.write("\033[2J\033[H" + "\n".join(lines) + "\n")
         sys.stdout.flush()
-        return clock_row, wide
+        return clock_row, w >= 72
+
     except Exception:
         return None
 
@@ -318,7 +328,7 @@ auto_like_lock = asyncio.Lock()
 # ══════════════════════════════════════════════════
 #  HELPERS
 # ══════════════════════════════════════════════════
-def now_bd(): return datetime.now(BD_TZ)
+def now_bd(): return datetime.now().astimezone().replace(tzinfo=None)
 def today_str(): return str(now_bd().date())
 def is_admin(uid): return uid in ADMIN_IDS
 def is_owner(uid): return uid in OWNER_IDS
@@ -454,7 +464,11 @@ def with_add_button(markup):
     if markup is not None and not isinstance(markup, InlineKeyboardMarkup):
         return markup
     urls = {getattr(b, "url", None) for r in rows for b in r}
-    if GROUP_LINK not in urls:
+    has_group_button = any(
+        getattr(b, "text", "") == "💎 ᴏꜰꜰɪᴄɪᴀʟ ʟɪᴋᴇ ɢʀᴏᴜᴘ"
+        for r in rows for b in r
+    )
+    if GROUP_LINK not in urls and not has_group_button:
         rows.append([group_button()])
     if OWNER_LINK not in urls and not is_shop_markup(markup):   # 🛍 Shop-এর নিচে OWNER বাটন নেই
         rows.append([owner_button()])
@@ -2056,12 +2070,55 @@ async def autolike_list_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def runautolike_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
-        await reply(update, "⛔ Admin only."); return
+        await reply(update, "⛔ Admin only.")
+        return
     if not auto_like_ids:
-        await reply(update, "📭 No auto-like IDs registered."); return
-    await reply(update, "⏳ Running auto-like for all registered IDs now...")
+        await reply(update, "📭 No auto-like IDs registered.")
+        return
+    if not APIS:
+        await reply(update, "❌ No public API configured.")
+        return
+
+    active = [
+        str(uid) for uid, info in auto_like_ids.items()
+        if not info.get("completed")
+    ]
+    if not active:
+        await reply(update, "✅ All registered UIDs completed.")
+        return
+
+    for info in auto_like_ids.values():
+        if not info.get("completed"):
+            info["last_run"] = None
+    save_auto_like()
+
+    lines = [
+        "⚡ ERIX AUTO LIKE",
+        "━━━━━━━━━━━━━━━━━━",
+        "🟢 STATUS : RUNNING",
+        ""
+    ]
+    lines += ["🆔 UID : " + uid for uid in active]
+    lines += ["", "🔄 Processing...", "━━━━━━━━━━━━━━━━━━", "👑 OWNER : @UK_ERIX"]
+
+    msg = await update.message.reply_text(chr(10).join(lines))
+
     await auto_like_daily_job(context)
-    await reply(update, "✅ Auto-like run finished.")
+
+    finished = [
+        "✅ ERIX AUTO LIKE",
+        "━━━━━━━━━━━━━━━━━━",
+        "🟢 STATUS : FINISHED",
+        ""
+    ]
+    finished += ["🆔 UID : " + uid for uid in active]
+    finished += ["", "📌 STATUS : Process completed", "━━━━━━━━━━━━━━━━━━", "👑 OWNER : @UK_ERIX"]
+
+    try:
+        await msg.edit_text(chr(10).join(finished), reply_markup=None)
+    except Exception as e:
+        logger.warning(f"Auto-like final message edit failed: {e}")
+
 
 async def like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
@@ -2876,95 +2933,165 @@ async def autorm_cmd(update, context):
     )
 
 
+from zoneinfo import ZoneInfo
+
+def now_ist():
+    return datetime.now(ZoneInfo("Asia/Kolkata"))
+
+async def notify_auto_like_failed(bot, uid, reason):
+    try:
+        message = (
+            "╔══════════════════════════╗\n"
+            "       ❌ 𝗔𝗨𝗧𝗢 𝗟𝗜𝗞𝗘 𝗙𝗔𝗜𝗟𝗘𝗗\n"
+            "╚══════════════════════════╝\n\n"
+            "🎮 𝗣𝗟𝗔𝗬𝗘𝗥 𝗗𝗘𝗧𝗔𝗜𝗟𝗦\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 UID       : {uid}\n"
+            f"🌍 REGION    : {DEFAULT_LIKE_REGION.upper()}\n\n"
+            "⚠️ 𝗙𝗔𝗜𝗟𝗨𝗥𝗘 𝗗𝗘𝗧𝗔𝗜𝗟𝗦\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📌 REASON    : {str(reason)[:450]}\n"
+            f"🕒 TIME      : {now_bd().strftime('%d %b %Y | %I:%M %p')}\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "👑 OWNER : @UK_ERIX\n"
+            "🔗 CHANNEL : https://t.me/ERIX_AUTOLIKE_FAILED\n"
+            "━━━━━━━━━━━━━━━━━━━━━━"
+        )
+        await bot.send_message("@ERIX_AUTOLIKE_FAILED", message)
+        logger.info(f"auto-like failed channel notification sent: {uid}")
+    except Exception as e:
+        logger.exception(f"auto-like failed channel notification error: {e}")
+
+
+async def testfailedlog_cmd(update, context):
+    try:
+        await context.bot.send_message(
+            "@ERIX_AUTOLIKE_FAILED",
+            "╔══════════════════════════╗\n"
+            "       🧪 𝗘𝗥𝗜𝗫 𝗖𝗛𝗔𝗡𝗡𝗘𝗟 𝗧𝗘𝗦𝗧\n"
+            "╚══════════════════════════╝\n\n"
+            "✅ Channel connection successful!\n"
+            "👑 OWNER : @UK_ERIX"
+        )
+        await update.effective_message.reply_text("✅ Premium channel test sent.")
+    except Exception as e:
+        logger.exception(f"channel test failed: {e}")
+        await update.effective_message.reply_text(f"❌ {type(e).__name__}: {e}")
+
+
 async def auto_like_daily_job(context):
-    """Runs every day at 4:01 AM IST. For each registered UID, call the public like APIs once
-       and notify the owner of the result."""
     if not APIS:
+        logger.warning("auto-like skipped: no public APIs configured")
         return
+
     for target, info in list(auto_like_ids.items()):
-        if info.get('completed'):
+        if info.get("completed"):
             continue
-        target_likes = info.get('target')
-        if target_likes and info.get('total', 0) >= target_likes:
-            info['completed'] = True
+
+        target_likes = info.get("target")
+        if target_likes and info.get("total", 0) >= target_likes:
+            info["completed"] = True
             auto_like_ids[target] = info
             save_auto_like()
-            admin_chat = ADMIN_IDS[0] if ADMIN_IDS else None
-            if admin_chat:
+            message = (
+                "🏁 𝗔𝗨𝗧𝗢 𝗟𝗜𝗞𝗘 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘𝗗\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🆔 UID : {target}\n"
+                f"💎 TOTAL LIKES : {info['total']}\n"
+                "✅ Target reached!\n"
+                "👑 OWNER : @UK_ERIX"
+            )
+            if ADMIN_IDS:
                 try:
-                    await context.bot.send_message(admin_chat,
-                        f"🏁 *Auto-like completed*\nUID: `{target}`\nReached target: {info['total']} likes",
-                        parse_mode=ParseMode.MARKDOWN)
+                    await context.bot.send_message(ADMIN_IDS[0], message)
                 except Exception as e:
-                    logger.warning(f"auto-like complete notify failed: {e}")
+                    logger.warning(f"completion notify failed: {e}")
             continue
+
         today = today_str()
-        if info.get('last_run') == today:
+        if info.get("last_run") == today:
+            logger.info(f"auto-like skipped UID {target}: already run today")
             continue
+
         try:
             data = await call_api_with_fallback(DEFAULT_LIKE_REGION, target)
         except Exception as e:
-            logger.warning(f"auto-like api crash for {target}: {e}")
+            logger.exception(f"auto-like API crash for {target}: {e}")
+            await notify_auto_like_failed(
+                context.bot, target, f"API Exception: {type(e).__name__}: {e}"
+            )
             continue
-        status = data.get('status') if data else None
-        if status == 1 and data.get('LikesGivenByAPI', 0) > 0:
-            info['total'] = info.get('total', 0) + data['LikesGivenByAPI']
-            info['last_run'] = today
+
+        status = data.get("status") if isinstance(data, dict) else None
+
+        if status == 1 and _to_int(data.get("LikesGivenByAPI")) > 0:
+            given = _to_int(data.get("LikesGivenByAPI"))
+            before = _to_int(data.get("LikesbeforeCommand"))
+            after = _to_int(data.get("LikesafterCommand"))
+            nickname = str(data.get("PlayerNickname") or "Unknown")
+            level = data.get("Level", "N/A")
+            region = str(data.get("Region") or DEFAULT_LIKE_REGION).upper()
+
+            info["total"] = _to_int(info.get("total")) + given
+            info["last_run"] = today
             auto_like_ids[target] = info
             save_auto_like()
-            admin_chat = ADMIN_IDS[0] if ADMIN_IDS else None
-            if admin_chat:
+
+            message = (
+                "✅ 𝗔𝗨𝗧𝗢 𝗟𝗜𝗞𝗘𝗦 𝗦𝗘𝗡𝗧 𝗦𝗨𝗖𝗖𝗘𝗦𝗦𝗙𝗨𝗟𝗟𝗬\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"👤 𝗡𝗔𝗠𝗘 : {nickname}\n"
+                f"🆔 𝗨𝗜𝗗 : {target}\n"
+                f"📈 𝗟𝗘𝗩𝗘𝗟 : {level}\n"
+                f"🌐 𝗦𝗘𝗥𝗩𝗘𝗥 : {region}\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📊 𝗕𝗘𝗙𝗢𝗥𝗘 : {before:,}\n"
+                f"💎 𝗔𝗗𝗗𝗘𝗗 : +{given:,}\n"
+                f"🔥 𝗔𝗙𝗧𝗘𝗥 : {after:,}\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "👑  𝗢𝗪𝗡𝗘𝗥\n"
+                "       @uk_erix\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "💸 𝗬𝗢𝗨𝗥 𝗟𝗜𝗠𝗜𝗧 : ♾ ∞ 𝗨𝗡𝗟𝗜𝗠𝗜𝗧𝗘𝗗\n"
+                "▰▰▰▰▰▰▰▰▰▰  ✨ Owner access\n"
+                "━━━━━━━━━━━━━━━━━━━━━━"
+            )
+
+            if ADMIN_IDS:
                 try:
-                    await context.bot.send_message(admin_chat,
-                        f"✅ 𝗔𝗨𝗧𝗢 𝗟𝗜𝗞𝗘𝗦 𝗦𝗘𝗡𝗧 𝗦𝗨𝗖𝗖𝗘𝗦𝗦𝗙𝗨𝗟𝗟𝗬\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                        f"👤 𝗡𝗔𝗠𝗘 : {data.get('PlayerNickname','Unknown')}\n"
-                        f"🆔 𝗨𝗜𝗗 : {target}\n"
-                        f"📈 𝗟𝗘𝗩𝗘𝗟: {data.get('Level','N/A')}\n"
-                        f"🌐 𝗦𝗘𝗥𝗩𝗘𝗥 : {DEFAULT_LIKE_REGION.upper()}\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                        f"📊 𝗕𝗘𝗙𝗢𝗥𝗘 : {data.get('LikesbeforeCommand',0):,}\n"
-                        f"💎 𝗔𝗗𝗗𝗘𝗗 : {data.get('LikesGivenByAPI',0)}\n"
-                        f"🔥 𝗔𝗙𝗧𝗘𝗥 : {data.get('LikesafterCommand',0):,}\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                        f"👑  𝗢𝗪𝗡𝗘𝗥\n"
-                        f"       @uk_erix\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                        f"💸 𝗬𝗢𝗨𝗥 𝗟𝗜𝗠𝗜𝗧 : ♾ ∞ 𝗨𝗡𝗟𝗜𝗠𝗜𝗧𝗘𝗗\n"
-                        f"▰▰▰▰▰▰▰▰▰▰  ✨ Owner access\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━")
+                    await context.bot.send_message(ADMIN_IDS[0], message)
                 except Exception as e:
-                    logger.warning(f"auto-like notify failed: {e}")
-            # Forward to channel
+                    logger.warning(f"auto-like owner notify failed: {e}")
+
             try:
-                await context.bot.send_message(AUTO_LIKE_CHANNEL,
-                    f"✅ 𝗔𝗨𝗧𝗢 𝗟𝗜𝗞𝗘𝗦 𝗦𝗘𝗡𝗧 𝗦𝗨𝗖𝗖𝗘𝗦𝗦𝗙𝗨𝗟𝗟𝗬\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"👤 𝗡𝗔𝗠𝗘 : {data.get('PlayerNickname','Unknown')}\n"
-                    f"🆔 𝗨𝗜𝗗 : {target}\n"
-                    f"📈 𝗟𝗘𝗩𝗘𝗟: {data.get('Level','N/A')}\n"
-                    f"🌐 𝗦𝗘𝗥𝗩𝗘𝗥 : {DEFAULT_LIKE_REGION.upper()}\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"📊 𝗕𝗘𝗙𝗢𝗥𝗘 : {data.get('LikesbeforeCommand',0):,}\n"
-                    f"💎 𝗔𝗗𝗗𝗘𝗗 : {data.get('LikesGivenByAPI',0)}\n"
-                    f"🔥 𝗔𝗙𝗧𝗘𝗥 : {data.get('LikesafterCommand',0):,}\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"👑  𝗢𝗪𝗡𝗘𝗥\n"
-                    f"       @uk_erix\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                    f"💸 𝗬𝗢𝗨𝗥 𝗟𝗜𝗠𝗜𝗧 : ♾ ∞ 𝗨𝗡𝗟𝗜𝗠𝗜𝗧𝗘𝗗\n"
-                    f"▰▰▰▰▰▰▰▰▰▰  ✨ Owner access\n"
-                    f"━━━━━━━━━━━━━━━━━━━━━━")
+                success_markup = InlineKeyboardMarkup([[
+                    cbtn("💎 ᴏꜰꜰɪᴄɪᴀʟ ʟɪᴋᴇ ɢʀᴏᴜᴘ", "primary",
+                         url="https://t.me/ffindialike1")
+                ]])
+                await context.bot.send_message(
+                    AUTO_LIKE_CHANNEL, message, reply_markup=success_markup
+                )
+                logger.info(f"auto-like success channel notification sent: {target}")
             except Exception as e:
-                logger.warning(f"auto-like channel notify failed: {e}")
+                logger.exception(f"auto-like success channel notification error: {e}")
+
         elif status == 2:
-            # No likes added (quota / already maxed) — mark run for today so we retry tomorrow
-            info['last_run'] = today
+            info["last_run"] = today
             auto_like_ids[target] = info
             save_auto_like()
+            await notify_auto_like_failed(
+                context.bot, target,
+                "No likes added — already maxed / daily limit reached (API status 2)."
+            )
+
         else:
-            # Error / closed / all APIs down — just skip, retry tomorrow
-            pass
+            reason = (
+                data.get("error", "API failed or returned zero likes")
+                if isinstance(data, dict)
+                else "Empty or invalid API response"
+            )
+            await notify_auto_like_failed(context.bot, target, reason)
+
 
 # ══════════════════════════════════════════════════
 #  🎁 REFERRAL SYSTEM
@@ -3806,42 +3933,86 @@ def fmt_premium_success(data, region, uid, given):
 
 async def _auto_one(context, key, today):
     v = shop["auto"].get(key)
-    if not v or v.get("completed"): return
+    if not v or v.get("completed"):
+        return
+
     uid, region, owner = v["uid"], v["region"], v["owner"]
+
     try:
         data = await call_premium_apis(region, uid)
     except Exception as e:
         logger.error(f"auto like crashed {uid}: {e}", exc_info=True)
-        data = {"error": "internal"}
+        data = {"error": f"{type(e).__name__}: {e}"}
 
-    if not data or "error" in data or data.get("status") not in (1, 2):
+    if not isinstance(data, dict) or "error" in data or data.get("status") not in (1, 2):
         n = auto_tries.get((key, today), 0) + 1
         auto_tries[(key, today)] = n
-        logger.warning(f"auto like failed uid={uid} try={n}: {(data or {}).get('error', data)}")
+        reason = data.get("error", str(data)) if isinstance(data, dict) else str(data)
+        logger.warning(f"auto like failed uid={uid} try={n}: {reason}")
+
         if n >= AUTO_MAX_TRIES:
-            await _auto_send(context.bot, owner,
-                f"⚠️ *Auto Like* could not reach `{uid}` today.\n"
-                f"No day was deducted — we will try again tomorrow at {AUTO_TIME_LABEL}.")
+            fail_msg = (
+                "❌ ERIX AUTO-LIKE FAILED\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🆔 UID: {uid}\n"
+                f"🌐 REGION: {region.upper()}\n"
+                f"⚠️ REASON: {str(reason)[:500]}\n"
+                f"📅 DATE: {today}\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "👑 OWNER: @UK_ERIX"
+            )
+            await _auto_send(context.bot, owner, fail_msg)
+
+            try:
+                await context.bot.send_message(
+                    chat_id="@ERIX_AUTOLIKE_FAILED",
+                    text=fail_msg
+                )
+                logger.info(f"auto-like failed channel notification sent for UID {uid}")
+            except Exception as e:
+                logger.exception(f"failed channel notification error for UID {uid}: {e}")
         return
 
     given = _to_int(data.get("LikesGivenByAPI"))
     ok = data.get("status") == 1 and given > 0
+
     if ok:
         v["total_likes"] = int(v.get("total_likes", 0)) + given
         v["last_liked"] = today
+
     v["last_auto_day"] = today
     v["days_remaining"] = int(v["days_remaining"]) - 1
     done = v["days_remaining"] <= 0
-    if done: v["completed"] = True
+    if done:
+        v["completed"] = True
     save_shop()
 
-    tail = (f"\n⚡ *Auto Like* — {max(0, v['days_remaining'])} day(s) left"
-            if not done else f"\n🏁 *Auto Like finished* — total `{v['total_likes']}` likes sent. Thank you!")
+    tail = (
+        f"\n⚡ Auto Like — {max(0, v['days_remaining'])} day(s) left"
+        if not done else
+        f"\n🏁 Auto Like finished — total {v['total_likes']} likes sent. Thank you!"
+    )
+
     if ok:
         msg = fmt_premium_success(data, region, uid, given) + tail
+        await _auto_send(context.bot, owner, msg)
+
+        success_channel = globals().get("AUTO_LIKE_CHANNEL", "@freefireindia0like")
+        plain_msg = msg.replace("*", "").replace("`", "")
+        try:
+            await context.bot.send_message(
+                chat_id=success_channel,
+                text=plain_msg
+            )
+            logger.info(f"auto-like success channel notification sent for UID {uid}")
+        except Exception as e:
+            logger.exception(f"success channel notification error for UID {uid}: {e}")
     else:
-        msg = (f"⏭ *Auto Like* — no likes added to `{uid}` today (already maxed / limit reached)." + tail)
-    await _auto_send(context.bot, owner, msg)
+        msg = (
+            f"⏭ Auto Like — no likes added to {uid} today "
+            f"(already maxed / limit reached)." + tail
+        )
+        await _auto_send(context.bot, owner, msg)
 
 async def auto_tick(context):
     now = now_bd()
@@ -4023,6 +4194,7 @@ def main():
 
     # Shared
     app.add_handler(CommandHandler("autolist", owner_only(autolist_cmd)))
+    app.add_handler(CommandHandler("testfailedlog", owner_only(testfailedlog_cmd)))
     app.add_handler(CommandHandler("autorm", owner_only(autorm_cmd)))
     app.add_handler(CommandHandler("admin", owner_only(admin_cmd)))
     app.add_handler(CommandHandler("stats", stats_cmd))
