@@ -2901,11 +2901,11 @@ async def autorm_cmd(update, context):
         auto_like_ids.clear()
         save_auto_like()
         await update.effective_message.reply_text(
-            f"🗑️ AUTO-LIKE DATABASE CLEARED\\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━\\n"
-            f"✅ Removed UIDs: {count}\\n"
-            f"📋 Remaining UIDs: 0\\n"
-            f"👑 Owner: @UK_ERIX"
+            f"⚡ 𝗘𝗥𝗜𝗫 𝗖𝗟𝗘𝗔𝗥𝗘𝗗\\n"
+            f"━━━━━━━━━━━━━━\\n"
+            f"🗑️ Deleted: {count} UIDs\\n"
+            f"📂 Active: {len(auto_like_ids)}\\n"
+            f"👑 @UK_ERIX"
         )
         return
 
