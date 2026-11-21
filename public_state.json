@@ -12,11 +12,32 @@
       "by": 7176002628,
       "link": "https://t.me/FFLIKESPRO2",
       "date": "2026-11-17"
+    },
+    "-1003918755224": {
+      "name": "👑 𝐄𝐑𝐈𝐗 𝐋𝐈𝐊𝐄 𝐆𝐑𝐎𝐔𝐏 🫂",
+      "username": "@ffindialike1",
+      "by": 8839377611,
+      "link": "https://t.me/ffindialike1",
+      "date": "2026-11-21"
     }
   },
   "force_join": {
-    "groups": [],
-    "channels": []
+    "groups": [
+      {
+        "chat_id": -1003918755224,
+        "title": "👑 𝐄𝐑𝐈𝐗 𝐋𝐈𝐊𝐄 𝐆𝐑𝐎𝐔𝐏 🫂",
+        "invite_link": "https://t.me/ffindialike1",
+        "username": "ffindialike1"
+      }
+    ],
+    "channels": [
+      {
+        "chat_id": -1003936762333,
+        "title": "🔥 𝐄𝐑𝐈𝐗 𝐀𝐔𝐓𝐎 𝐋𝐈𝐊𝐄💞",
+        "invite_link": "https://t.me/freefireindia0like",
+        "username": "freefireindia0like"
+      }
+    ]
   },
   "vip": {},
   "banned": {},

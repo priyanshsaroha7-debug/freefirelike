@@ -456,23 +456,60 @@ def is_store_markup(markup):
     rows = markup.inline_keyboard
     return len(rows) == 1 and len(rows[0]) == 1 and getattr(rows[0][0], "url", None) == OWNER_LINK
 
-def with_add_button(markup):
-    """Under every message: 💎 Official Like Group + 👑 OWNER button (added once)"""
-    if isinstance(markup, InlineKeyboardMarkup) and (is_store_markup(markup) or is_shop_markup(markup)):
-        return markup                                            # Shop/Store screens keep only their own buttons
-    rows = [list(r) for r in markup.inline_keyboard] if isinstance(markup, InlineKeyboardMarkup) else []
+def with_add_button(markup, chat_id=None):
+    """Add default buttons everywhere; customize only FF India Like Group."""
     if markup is not None and not isinstance(markup, InlineKeyboardMarkup):
         return markup
-    urls = {getattr(b, "url", None) for r in rows for b in r}
-    has_group_button = any(
-        getattr(b, "text", "") == "💎 ᴏꜰꜰɪᴄɪᴀʟ ʟɪᴋᴇ ɢʀᴏᴜᴘ"
-        for r in rows for b in r
-    )
-    if GROUP_LINK not in urls and not has_group_button:
-        rows.append([group_button()])
-    if OWNER_LINK not in urls and not is_shop_markup(markup):   # 🛍 Shop-এর নিচে OWNER বাটন নেই
-        rows.append([owner_button()])
-    return InlineKeyboardMarkup(rows) if rows else markup
+
+    rows = [list(r) for r in markup.inline_keyboard] if markup else []
+
+    if str(chat_id) in ("-1003918755224", "@ffindialike1"):
+        remove_urls = {
+            "https://t.me/ffindialike1",
+            "https://t.me/UK_ERIX",
+        }
+        rows = [
+            [b for b in row if getattr(b, "url", None) not in remove_urls]
+            for row in rows
+        ]
+        rows = [row for row in rows if row]
+        links = [
+            ("⚡ 𝐄𝐑𝐈𝐗 𝐀𝐔𝐓𝐎 𝐋𝐈𝐊𝐄 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 ⚡", "success", "https://t.me/freefireindia0like"),
+            ("👑✨ 𝐎𝐖𝐍𝐄𝐑 ✨💎", "danger", "https://t.me/UK_ERIX"),
+        ]
+    elif str(chat_id) in ("@freefireindia0like", "-1003936762333"):
+        remove_urls = {
+            "https://t.me/freefireindia0like",
+            "https://t.me/ffindialike1",
+            "https://t.me/UK_ERIX",
+        }
+        rows = [
+            [b for b in row if getattr(b, "url", None) not in remove_urls]
+            for row in rows
+        ]
+        rows = [row for row in rows if row]
+        links = [
+            ("💎 𝐄𝐑𝐈𝐗 𝐋𝐈𝐊𝐄 𝐆𝐑𝐎𝐔𝐏 💎", "primary", "https://t.me/ffindialike1"),
+            ("👑✨ 𝐎𝐖𝐍𝐄𝐑 ✨💎", "danger", "https://t.me/UK_ERIX"),
+        ]
+    else:
+        links = [
+            ("💎 𝐉𝐎𝐈𝐍 𝐄𝐑𝐈𝐗 𝐋𝐈𝐊𝐄 𝐆𝐑𝐎𝐔𝐏", "success", "https://t.me/ffindialike1"),
+            ("⚡ 𝐄𝐑𝐈𝐗 𝐀𝐔𝐓𝐎 𝐋𝐈𝐊𝐄 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 ⚡", "success", "https://t.me/freefireindia0like"),
+            ("🤖 𝐂𝐑𝐄𝐀𝐓𝐄 𝐘𝐎𝐔𝐑 𝐎𝐖𝐍 𝐁𝐎𝐓", "primary", "https://t.me/UK_ERIX"),
+        ]
+
+    existing_urls = {
+        getattr(button, "url", None)
+        for row in rows for button in row
+    }
+
+    for label, style, url in links:
+        if url not in existing_urls:
+            rows.append([cbtn(label, style, url=url)])
+            existing_urls.add(url)
+
+    return InlineKeyboardMarkup(rows)
 
 def _cid(a, kw):
     return kw.get("chat_id") if kw.get("chat_id") is not None else (a[0] if a else None)
@@ -480,30 +517,30 @@ def _cid(a, kw):
 class AddGroupBot(ExtBot):
     async def send_message(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), _cid(a, kw))
         return await super().send_message(*a, **kw)
     async def edit_message_text(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), _cid(a, kw))
         return await super().edit_message_text(*a, **kw)
     async def send_photo(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), _cid(a, kw))
         return await super().send_photo(*a, **kw)
     async def edit_message_caption(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), _cid(a, kw))
         return await super().edit_message_caption(*a, **kw)
     async def set_message_reaction(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
         return await super().set_message_reaction(*a, **kw)
     async def copy_message(self, *a, **kw):
         if is_group_muted(kw.get("chat_id")): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), kw.get("chat_id"))
         return await super().copy_message(*a, **kw)
     async def send_document(self, *a, **kw):
         if is_group_muted(_cid(a, kw)): return None
-        kw["reply_markup"] = with_add_button(kw.get("reply_markup"))
+        kw["reply_markup"] = with_add_button(kw.get("reply_markup"), _cid(a, kw))
         return await super().send_document(*a, **kw)
 
 # ══════════════════════════════════════════════════
@@ -1187,11 +1224,16 @@ def next_api_reset_str():
     sec = int((nxt - now).total_seconds())
     return f"{sec // 3600}h {(sec % 3600) // 60}m"
 
-def fmt_already():
+def fmt_already(player="Unknown", uid="N/A", level="N/A", region="IND"):
     return (f"⏰ *𝗟𝗜𝗞𝗘 𝗟𝗜𝗠𝗜𝗧 𝗥𝗘𝗔𝗖𝗛𝗘𝗗*\n{LINE}\n"
+            f"👤 𝗡𝗔𝗠𝗘 : {md_escape(player)}\n"
+            f"🆔 𝗨𝗜𝗗 : `{uid}`\n"
+            f"📈 𝗟𝗘𝗩𝗘𝗟 : {level}\n"
+            f"🌐 𝗦𝗘𝗥𝗩𝗘𝗥 : {region.upper()}\n{LINE}\n"
             f"This UID cannot receive more likes right now.\n"
             f"🕐 𝗡𝗘𝗫𝗧 𝗥𝗘𝗦𝗘𝗧 : *{next_api_reset_str()}* (04:00 AM ind)\n{LINE}\n"
             f"💡 Try again after the reset")
+
 
 def fmt_limit_done():
     return (f"🔒 *𝗗𝗔𝗜𝗟𝗬 𝗟𝗜𝗠𝗜𝗧 𝗙𝗜𝗡𝗜𝗦𝗛𝗘𝗗*\n{LINE}\n"
@@ -1270,11 +1312,10 @@ def start_design(name, chat_type, uid):
     )
 
 def start_keyboard():
-    row0 = [cbtn("💎 ᴊᴏɪɴ ᴇʀɪx ʟɪᴋᴇ ɢʀᴏᴜᴘ", "success", url="https://t.me/freefireindia0like")]
-    row1 = [
-        cbtn("🤖 ᴄʀᴇᴀᴛᴇ ʏᴏᴜʀ ᴏᴡɴ ʙᴏᴛ", "primary", url="https://t.me/UK_ERIX"),
-    ]
-    return InlineKeyboardMarkup([row0, row1])
+    row0 = [cbtn("💎 𝐉𝐎𝐈𝐍 𝐄𝐑𝐈𝐗 𝐋𝐈𝐊𝐄 𝐆𝐑𝐎𝐔𝐏", "success", url="https://t.me/ffindialike1")]
+    row1 = [cbtn("⚡ 𝐄𝐑𝐈𝐗 𝐀𝐔𝐓𝐎 𝐋𝐈𝐊𝐄 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 ⚡", "success", url="https://t.me/freefireindia0like")]
+    row2 = [cbtn("🤖 𝐂𝐑𝐄𝐀𝐓𝐄 𝐘𝐎𝐔𝐑 𝐎𝐖𝐍 𝐁𝐎𝐓", "primary", url="https://t.me/UK_ERIX")]
+    return InlineKeyboardMarkup([row0, row1, row2])
 
 def register_started(user):
     """Remember everybody who pressed /start in the bot's inbox (needed before getting likes + for /broadcast)."""
@@ -1327,103 +1368,111 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     lines = [
-        f"📖 𝗖𝗢𝗠𝗠𝗔𝗡𝗗 𝗚𝗨𝗜𝗗𝗘 📖", LINE, "",
+        "📖 𝗖𝗢𝗠𝗠𝗔𝗡𝗗 𝗚𝗨𝗜𝗗𝗘 📖", LINE, "",
         "👤 *𝗨𝘀𝗲𝗿 𝗖𝗼𝗺𝗺𝗮𝗻𝗱𝘀*", LINE,
-        "`/start` – Welcome message",
-        "`/help` – This guide",
-        "`/myrefer` – Referral link, coins & 🛍 MyShop 🎁",
-        "`/myshop` – 🛍 Open MyShop directly (premium store)",
-        "`/bal` – Your credits & coins (reply to someone to see theirs)",
-        "`/leaderboard` – Referral leaderboard 🏆",
-        "`/myinfo` – Your limit",
-        "`/like (uid)` – Public like (ind)",
-        "`/like (region) (uid)` – Specific region",
-        "`/id` – Reply to a message to get that user's ID",
-        "`/g_id` – Group ID",
-        "`/top` – Today's top like users",
+        "`/start` – Bot start karo",
+        "`/help` – Command guide",
+        "`/like <uid>` – Free Fire likes (daily limit ke andar)",
+        "`/like <region> <uid>` – Region ke saath likes",
+        "`/myinfo` – Apni daily limit, used likes aur balance dekho",
+        "`/myrefer` – Referral link aur coins",
+        "`/myshop` – Coins se limit / Premium Auto Like kharido",
+        "`/bal` – Credits aur coins dekho",
+        "`/leaderboard` – Referral leaderboard",
+        "`/id` – User ID dekho",
+        "`/g_id` – Group ID dekho",
+        "`/top` – Aaj ke top like users",
+        "`/stats` – Aaj ke stats",
+        "`/user_like` – Aaj ke users ki like details",
         "",
-        "🌐 *𝗦𝘂𝗽𝗽𝗼𝗿𝘁𝗲𝗱 𝗥𝗲𝗴𝗶𝗼𝗻𝘀*", LINE,
-        "`ind pk sg id br us ru th vn tw me cis`",
+        "💰 *𝗖𝗢𝗜𝗡 𝗦𝗬𝗦𝗧𝗘𝗠*", LINE,
+        "• 1 successful referral = 1 coin",
+        "• MyShop mein coins se +1 daily like limit kharido",
+        "• +1 limit ki starting price 2 coins hai; next upgrades ki price badhti hai",
+        "• Premium Auto Like: 5 days = 10 coins",
+        "• Daily like limit khatam hone par next reset ka wait karo ya MyShop se limit upgrade karo",
         "",
-        "💡 *𝗟𝗶𝗸𝗲 𝗥𝘂𝗹𝗲𝘀*", LINE,
-        "• `/like <uid>` → ind server only",
-        "• Other servers only work when a region is given",
-        "• 🎉 reaction on success",
-        "• 😐 reaction when your limit is reached",
-        "• Your daily limit resets at 12 AM (ind time)",
-        "• The 4 public APIs are used in order; when all are finished the bot closes and reopens at 4:00 AM (ind)",
+        "📌 *𝗟𝗜𝗞𝗘 𝗥𝗨𝗟𝗘𝗦*", LINE,
+        "• Likes daily limit ke andar hi milenge",
+        "• Force-join verification aur group rules apply ho sakte hain",
+        "• `/myinfo` se remaining limit check karo",
+        "• Limit reset: 12:00 AM India time",
         "",
     ]
+
     if is_admin(uid):
         lines += [
-            "👑 *𝗔𝗱𝗺𝗶𝗻 𝗖𝗼𝗺𝗺𝗮𝗻𝗱𝘀* (Hinglish)", LINE,
+            "👑 *𝗢𝘄𝗻𝗲𝗿 / 𝗔𝗱𝗺𝗶𝗻 𝗖𝗼𝗺𝗺𝗮𝗻𝗱𝘀*", LINE, "",
+            "💳 *𝗖𝗿𝗲𝗱𝗶𝘁 / 𝗥𝗲𝗳𝗲𝗿*", LINE,
+            "`/med_x <id> +10/-10` – Credits add/remove",
+            "`/all_user_refer` – Users ki referral list",
             "",
-            "💳 *𝗖𝗿𝗲𝗱𝗶𝘁 / 𝗖𝗼𝗶𝗻*", LINE,
-            "`/med_x (id) +10` – User ko 10 Credit do (user ko message milega) | `/med_x (id) -10` – 10 Credit kam karo",
-            "`/bal` (reply karke) – Uske Credit, Coin aur account dekho + 🎁 Coin Gift button",
-            "`/all_user_refer` – Sabhi users ki refer list (inbox mein)",
+            "⚙️ *𝗔𝗣𝗜 / 𝗟𝗶𝗸𝗲*", LINE,
+            "`/api` – API information",
+            "`/api_check` – API server check",
+            "`/apistatus` – Public API status",
+            "`/apireset` – Public API reset",
+            "`/next_api` – Next API select karo",
+            "`/restart` – Bot restart",
+            "`/max <uid>` – Max likes",
             "",
-            "🔄 *𝗥𝗲𝘀𝘁𝗮𝗿𝘁*", LINE,
-            "`/restart` – Bot restart karo; offline diye gaye purane commands bot nahi dekhega (bot start hote waqt bhi purane commands skip ho jayenge)",
-            "",
-            "⚡ *𝗠𝗔𝗫 𝗟𝗶𝗸𝗲*", LINE,
-            "`/max (uid)` – Sirf aap use kar sakte ho, likes Premium API se aate hain",
+            "🤖 *𝗔𝗱𝗺𝗶𝗻 𝗔𝘂𝘁𝗼 𝗟𝗶𝗸𝗲*", LINE,
+            "`/autolike <uid> [total]` – UID register",
+            "`/autolike_list` – Auto-like UID list",
+        "`/autolike_result_off` – Auto Like public results OFF",
+        "`/autolike_result_on` – Auto Like public results ON",
+            "`/runautolike` – Auto-like manually run",
+            "`/autolist` – Auto-like list",
+            "`/autorm <uid>` – Auto-like UID remove",
+            "`/testfailedlog` – Failure channel test",
             "",
             "📸 *𝗣𝗵𝗼𝘁𝗼*", LINE,
-            "`/set_like_photo_ms` – Command dene ke baad jo photo bhejoge, wahi like message mein dikhegi",
-            "`/remove_photo` – Photo remove karo",
+            "`/set_like_photo_ms` – Like result photo set",
+            "`/remove_photo` – Like photo remove",
             "",
-            "🌐 *𝗣𝘂𝗯𝗹𝗶𝗰 𝗔𝗱𝗺𝗶𝗻*", LINE,
-            "`/public_bot_on` – Bot ON karo",
-            "`/public_bot_off` – Bot OFF karo",
-            "`/public_bot_allow` – Is group mein bot allow karo (bot sirf allowed groups mein chalega)",
-            "`/setlimitpub (n)` – Public limit set karo",
-            "`/groups` – Bot kin groups mein hai",
+            "🌐 *𝗣𝘂𝗯𝗹𝗶𝗰 𝗕𝗼𝘁*", LINE,
+            "`/public_bot_on` – Public bot ON",
+            "`/public_bot_off` – Public bot OFF",
+            "`/public_bot_allow` – Group allow karo",
+            "`/setlimitpub <n>` – Public limit set karo",
+            "`/groups` – Groups list",
             "",
-            "🛡 *𝗙𝗼𝗿𝗰𝗲-𝗝𝗼𝗶𝗻*", LINE,
-            "`/add_group @username` – Group add karo",
-            "`/xxx_add_group @username` – Group remove karo",
-            "`/add_channel @username` – Channel add karo",
-            "`/xxx_add_channel @username` – Channel remove karo",
+            "💎 *𝗩𝗜𝗣*", LINE,
+            "`/VIP <id> <limit>` – VIP add",
+            "`/banvip <id>` – VIP remove",
+            "`/vip_list` – VIP list",
             "",
-            "💎 *𝗩𝗜𝗣 𝗦𝘆𝘀𝘁𝗲𝗺*", LINE,
-            "`/VIP (id) (limit)` – VIP add karo + daily limit set karo",
-            "`/banvip (id)` – VIP remove karo",
-            "`/vip_list` – Saare VIP dekho",
+            "🛡 *𝗙𝗼𝗿𝗰𝗲 𝗝𝗼𝗶𝗻*", LINE,
+            "`/add_group @username` – Group add",
+            "`/xxx_add_group @username` – Group remove",
+            "`/add_channel @username` – Channel add",
+            "`/xxx_add_channel @username` – Channel remove",
             "",
-            "⛔ *𝗨𝘀𝗲𝗿 𝗕𝗮𝗻*", LINE,
-            "`/ban_user (id)` – User ko ban karo (reply karke bhi kar sakte ho)",
-            "`/unban_user (id)` – User ko unban karo",
+            "⛔ *𝗕𝗮𝗻 / 𝗨𝗻𝗯𝗮𝗻*", LINE,
+            "`/ban_user <id>` – User ban",
+            "`/unban_user <id>` – User unban",
+            "`/public_like_ban <id>` – Public like ban",
+            "`/public_like_unban <id>` – Public like unban",
             "",
             "🔇 *𝗠𝘂𝘁𝗲*", LINE,
-            "`/like_bot_mute` – Is group mein bot mute ho jayega (koi message/reaction nahi)",
-            "`/like_bot_unmute` – Bot ko dobara ON karo",
-            "`/muted_groups` – Muted groups ki list dekho",
+            "`/like_bot_mute` – Group mein bot mute",
+            "`/like_bot_unmute` – Bot unmute",
+            "`/muted_groups` – Muted groups list",
             "",
-            "📢 *𝗕𝗿𝗼𝗮𝗱𝗰𝗮𝘀𝘁*", LINE,
-            "`/broadcast` – Sirf groups aur bot start karne wale users ke inbox mein jayega (channel mein nahi); send karne se pehle 📌 Pin ka option milega",
-            "`/cancel` – Cancel karo",
+            "📢 *𝗢𝘁𝗵𝗲𝗿 𝗔𝗱𝗺𝗶𝗻*", LINE,
+            "`/admin` – Admin panel",
+            "`/broadcast` – Broadcast message",
+            "`/backup` – Data backup inbox mein",
+            "`/cancel` – Current action cancel karo",
             "",
-            "📊 *𝗦𝘁𝗮𝘁𝘀 & 𝗠𝗶𝘀𝗰*", LINE,
-            "`/admin` – Control panel kholo",
-            "`/stats` – Aaj ke stats dekho",
-            "`/user_like` – Aaj ke sabhi users dekho",
-            "`/api` – API status dekho",
-            "`/api_check` – API server live check karo",
-            "`/apistatus` `/apireset` – Public API ON/OFF status",
-            "`/next_api` – Current API ke next API par jao (3 → 4 → 1 …), wahi API sabse pehle use hoga",
-            "`/backup` – Data files ka backup inbox mein lo",
         ]
 
     lines.append(LINE)
-    lines.append("💡 *Public APIs are used in order: API-1 → API-4*")
-
     try:
         await reply(update, "\n".join(lines))
     except Exception as e:
         logger.error(f"Help command error: {e}")
         await update.effective_message.reply_text("\n".join(lines))
-
 # ══════════════════════════════════════════════════
 #  📸 PHOTO
 # ══════════════════════════════════════════════════
@@ -1874,23 +1923,24 @@ def _bar(pct, n=12):
     f = int(round(n * pct / 100))
     return "▰" * f + "▱" * (n - f)
 
-def _loading_text(target, region, pct, tick):
+def _loading_text(target, region, pct, tick, api_name=None):
     stage = [t for p, t in _STAGES if pct >= p][-1]
+    api_label = api_name or f"{len(APIS)} API"
     return (f"💎 *𝗣𝗥𝗘𝗠𝗜𝗨𝗠 𝗟𝗜𝗞𝗘 𝗘𝗡𝗚𝗜𝗡𝗘*\n{LINE}\n"
-            f"🆔 `{target}`   🌐 {region.upper()}   🔌 {len(APIS)} API\n{LINE}\n"
+            f"🆔 `{target}`   🌐 {region.upper()}   🔌 {api_label}\n{LINE}\n"
             f"{_SPIN[tick % 4]} {stage}...\n\n"
             f"`{_bar(pct)}` *{pct}%*\n{LINE}\n"
             f"✨ Please wait, your likes are on the way")
 
-async def _loading_anim(proc, target, region):
-    """API কলের সময় প্রিমিয়াম লোডিং বার চালায়; শেষ হলে cancel করা হয়।"""
+async def _loading_anim(proc, target, region, api_name=None):
+    """API call ke dauran selected API ka loading bar dikhata hai."""
     t0 = _time.time(); tick = 0
     try:
         while True:
             await asyncio.sleep(LOAD_TICK)
             tick += 1
             pct = min(95, int((_time.time() - t0) / LOAD_SECS * 95))
-            txt = _loading_text(target, region, pct, tick)
+            txt = _loading_text(target, region, pct, tick, api_name)
             try:
                 if proc.photo: await proc.edit_caption(caption=txt, parse_mode=ParseMode.MARKDOWN)
                 else: await proc.edit_text(txt, parse_mode=ParseMode.MARKDOWN)
@@ -2170,6 +2220,168 @@ async def like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ══════════════════════════════════════════════════
 #  ⚡ MAX LIKE — Premium API, owner only
 # ══════════════════════════════════════════════════
+async def v1like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _vlike(update, context, 0)
+
+async def v2like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _vlike(update, context, 1)
+
+async def _vlike(update, context, api_idx):
+    uid = update.effective_user.id
+    chat = update.effective_chat
+
+    if chat.type != "private" and is_group_blocked(chat.id):
+        await react(update, "😐")
+        return
+
+    if chat.type == "private" and not is_admin(uid):
+        await reply(update, f"🚫 *𝗜𝗡𝗕𝗢𝗫 𝗡𝗢𝗧 𝗔𝗟𝗟𝗢𝗪𝗘𝗗*\\n{LINE}\\nThis command only works in groups.")
+        return
+
+    if chat.type != "private" and not is_owner(uid) and str(chat.id) not in public["groups"]:
+        return
+
+    if public["config"]["status"] == "off" and not is_admin(uid):
+        return
+
+    if str(uid) in public["banned"]:
+        await react(update, "😐")
+        await reply(update, "🚫 *𝗬𝗢𝗨 𝗔𝗥𝗘 𝗕𝗔𝗡𝗡𝗘𝗗*")
+        return
+
+    parsed = parse_like_args(context.args)
+    if not parsed:
+        await reply(update, LIKE_USAGE)
+        return
+
+    target, region = parsed
+    if not uid_format_ok(target):
+        await react(update, "😐")
+        await reply(update, fmt_invalid_uid(target, region))
+        return
+
+    if api_idx >= len(APIS):
+        await reply(update, f"❌ API-{api_idx + 1} is not configured.")
+        return
+
+    if not is_admin(uid):
+        missing = await get_missing_joins(context.bot, uid)
+        if missing:
+            await react(update, "😐")
+            await update.effective_message.reply_text(
+                f"🔒 *𝗝𝗢𝗜𝗡 𝗥𝗘𝗤𝗨𝗜𝗥𝗘𝗗*\\n{LINE}\\nJoin the groups/channels below, then tap *Verify* 👇",
+                parse_mode=ParseMode.MARKDOWN,
+                reply_markup=pub_join_keyboard(missing))
+            await send_pack_sticker(update, context, JOIN_STICKER_PACK)
+            return
+
+        if not can_pub_like(uid):
+            await react(update, "😐")
+            await reply(update, fmt_limit_done())
+            return
+
+    if uid in _inflight:
+        await reply(update, "⏳ Your previous request is still processing, please wait.")
+        return
+
+    _inflight.add(uid)
+    try:
+        api = APIS[api_idx]
+        api_name = api.get('name', f'API {api_idx + 1}')
+        proc_text = _loading_text(target, region, 0, 0, api_name)
+        fid = photo_state.get("file_id")
+
+        try:
+            if fid:
+                proc = await update.effective_message.reply_photo(
+                    photo=fid, caption=proc_text,
+                    parse_mode=ParseMode.MARKDOWN)
+            else:
+                proc = await update.effective_message.reply_text(
+                    proc_text, parse_mode=ParseMode.MARKDOWN)
+        except Exception as e:
+            logger.error(f"vlike processing message: {e}")
+            try:
+                proc = await update.effective_message.reply_text(
+                    proc_text, parse_mode=ParseMode.MARKDOWN)
+            except Exception as e2:
+                logger.error(f"vlike fallback message: {e2}")
+                return
+
+        anim = asyncio.create_task(_loading_anim(proc, target, region, api_name))
+        try:
+            name, info, data = await _call_one_api(
+                get_api_session(), api, region, target)
+        except Exception as e:
+            logger.error(f"vlike API call failed: {e}", exc_info=True)
+            name = api_name
+            info = {"status": "error", "error": "Internal error, please try again."}
+            data = None
+        finally:
+            anim.cancel()
+            try:
+                await anim
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+
+        if info.get("status") == "ok" and data:
+            given = info.get("likes", 0)
+            if not is_admin(uid):
+                remember_name(update.effective_user)
+                update_pub_used(uid)
+            if is_admin(uid):
+                save_pub()
+
+            level = data.get("Level", data.get("level", "N/A"))
+            msg = fmt_success(
+                api_name,
+                data.get("PlayerNickname", "Unknown"),
+                data.get("UID", target),
+                region,
+                data.get("LikesbeforeCommand", 0),
+                given,
+                data.get("LikesafterCommand", 0),
+                {
+                    api_name: {"status": "ok", "likes": given},
+                    "level": level
+                }
+            )
+            await safe_edit(proc, msg)
+
+            # Successful /v1 and /v2 results also go to the public group.
+            try:
+                await context.bot.send_message(
+                    chat_id="@ffindialike1",
+                    text=msg
+                )
+            except Exception as e:
+                logger.error(f"vlike public result send failed: {e}")
+
+            await react(update, "🎉")
+
+        elif info.get("status") == "invalid_uid":
+            await safe_edit(proc, fmt_invalid_uid(target, region))
+            await react(update, "😐")
+
+        elif info.get("status") == "quota":
+            quota_data = data if isinstance(data, dict) else {}
+            player = (quota_data.get("PlayerNickname") or quota_data.get("player")
+                      or quota_data.get("name") or "Unknown")
+            player_uid = quota_data.get("UID") or target
+            player_level = quota_data.get("Level", quota_data.get("level", "N/A"))
+            await safe_edit(proc, fmt_already(player, player_uid, player_level, region))
+            await react(update, "😐")
+
+        else:
+            await safe_edit(
+                proc, fmt_error(f"`{info.get('error', 'unknown')}`"))
+            await react(update, "😐")
+
+    finally:
+        _inflight.discard(uid)
+
 async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """/max <uid> — owner only. Likes come from the Premium APIs (PREMIUM-1, then PREMIUM-2)."""
     uid = update.effective_user.id
@@ -3999,14 +4211,17 @@ async def _auto_one(context, key, today):
 
         success_channel = globals().get("AUTO_LIKE_CHANNEL", "@freefireindia0like")
         plain_msg = msg.replace("*", "").replace("`", "")
-        try:
-            await context.bot.send_message(
-                chat_id=success_channel,
-                text=plain_msg
-            )
-            logger.info(f"auto-like success channel notification sent for UID {uid}")
-        except Exception as e:
-            logger.exception(f"success channel notification error for UID {uid}: {e}")
+        if shop.get("auto_like_result_enabled", True):
+            try:
+                await context.bot.send_message(
+                    chat_id=success_channel,
+                    text=plain_msg
+                )
+                logger.info(f"auto-like success channel notification sent for UID {uid}")
+            except Exception as e:
+                logger.exception(f"success channel notification error for UID {uid}: {e}")
+        else:
+            logger.info("Auto Like public result is OFF.")
     else:
         msg = (
             f"⏭ Auto Like — no likes added to {uid} today "
@@ -4032,25 +4247,16 @@ async def auto_tick(context):
 
 
 @owner_only
-async def auto_like_allow_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """মূল মালিকের অনুমতিতে বর্তমান গ্রুপে Auto Like ফলাফল পাঠানোর ব্যবস্থা।"""
-    chat = update.effective_chat
-    user = update.effective_user
-    if not chat or not user:
-        return
-    if chat.type not in ("group", "supergroup"):
-        await reply(update, "❌ Use this command inside the group where you want the Auto Like results.")
-        return
-    if not isinstance(shop.get("auto_groups"), dict):
-        shop["auto_groups"] = {}
-    gid = str(chat.id)
-    if gid in shop["auto_groups"]:
-        await reply(update, "✅ Auto Like results are already enabled in this group.")
-        return
-    shop["auto_groups"][gid] = {"name": chat.title or "ERIX AUTO LIKE GROUP", "added_by": user.id}
+async def autolike_result_off_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    shop["auto_like_result_enabled"] = False
     save_shop()
-    await reply(update, "🐍 *ERIX AUTO LIKE*\n━━━━━━━━━━━━━━━━━━━━\n✅ Auto Like results are now enabled in this group.", parse_mode=ParseMode.MARKDOWN)
+    await reply(update, "⛔ Auto Like public results OFF. Owner notifications chalu rahengi.")
 
+@owner_only
+async def autolike_result_on_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    shop["auto_like_result_enabled"] = True
+    save_shop()
+    await reply(update, "✅ Auto Like public results ON.")
 
 USER_MENU = [
     ("myrefer", "🎁 Referral link, coins & MyShop"),
@@ -4077,7 +4283,6 @@ OWNER_MENU = ADMIN_MENU + [
     ("next_api", "🔀 Switch to the next public API"),
     ("broadcast", "📢 Broadcast to groups & inboxes"),
     ("set_like_photo_ms", "📸 Set the like photo"),
-    ("auto_like_allow", "Allow Auto Like results in this group"),
 ]
 
 async def setup_command_menu(app):
@@ -4134,7 +4339,7 @@ def main():
                                 time=time(hour=23, minute=59, second=0, tzinfo=BD_TZ),
                                 days=tuple(range(7)))
         app.job_queue.run_daily(auto_like_daily_job,
-                                time=time(hour=4, minute=1, second=0, tzinfo=IST_TZ),
+                                time=time(hour=4, minute=15, second=0, tzinfo=IST_TZ),
                                 days=tuple(range(7)))
 
     if app.job_queue:
@@ -4153,17 +4358,19 @@ def main():
     app.add_handler(CommandHandler("apireset", apireset_cmd))
     app.add_handler(CommandHandler("myrefer", myrefer_cmd))
     app.add_handler(CommandHandler("myshop", myshop_cmd))
-    app.add_handler(CommandHandler("auto_like_allow", auto_like_allow_cmd))
+    app.add_handler(CommandHandler("autolike_result_off", autolike_result_off_cmd))
+    app.add_handler(CommandHandler("autolike_result_on", autolike_result_on_cmd))
     app.add_handler(CommandHandler("bal", bal_cmd))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, gift_input), group=-2)   # আলাদা group: mute_gate (-1) ও বাকি হ্যান্ডলারের সঙ্গে ধাক্কা লাগে না
     app.add_handler(CallbackQueryHandler(bal_callback, pattern=r"^bal:"))
     app.add_handler(CommandHandler("leaderboard", leaderboard_cmd))
     app.add_handler(CommandHandler("all_user_refer", owner_only(all_user_refer_cmd)))
     app.add_handler(CommandHandler("med_x", owner_only(med_x_cmd)))
-    app.add_handler(CommandHandler("like", like_cmd))
     app.add_handler(CommandHandler("autolike", autolike_cmd))
     app.add_handler(CommandHandler("autolike_list", autolike_list_cmd))
     app.add_handler(CommandHandler("runautolike", runautolike_cmd))
+    app.add_handler(CommandHandler("v1", v1like_cmd))
+    app.add_handler(CommandHandler("v2", v2like_cmd))
     app.add_handler(CommandHandler("max", max_like_cmd))
     app.add_handler(CommandHandler("restart", restart_cmd))
     app.add_handler(CommandHandler("next_api", next_api_cmd))
