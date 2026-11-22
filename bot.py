@@ -2237,6 +2237,9 @@ async def v1like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def v2like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _vlike(update, context, 1)
 
+async def v3like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _vlike(update, context, 2)
+
 async def _vlike(update, context, api_idx):
     uid = update.effective_user.id
     chat = update.effective_chat
@@ -4386,6 +4389,7 @@ def main():
     app.add_handler(CommandHandler("runautolike", runautolike_cmd))
     app.add_handler(CommandHandler("v1", v1like_cmd))
     app.add_handler(CommandHandler("v2", v2like_cmd))
+    app.add_handler(CommandHandler("v3", v3like_cmd))
     app.add_handler(CommandHandler("max", max_like_cmd))
     app.add_handler(CommandHandler("restart", restart_cmd))
     app.add_handler(CommandHandler("next_api", next_api_cmd))
