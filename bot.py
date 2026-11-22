@@ -320,6 +320,7 @@ muted_groups = {}      # /like_bot_mute দেওয়া গ্রুপ — �
 # ══════════════════════════════════════════════════
 #  ⏰ AUTO-LIKE (4:01 AM IST daily)
 # ══════════════════════════════════════════════════
+BLOCKED_AUTO_LIKE_UIDS = {"11214489525"}
 auto_like_ids = {}          # uid -> {"added_at": str, "last_run": str, "total": int}
 AUTO_LIKE_FILE = 'auto_like_ids.json'
 AUTO_LIKE_CHANNEL = "@freefireindia0like"
@@ -389,6 +390,13 @@ def load_data():
     blocked_groups = load_json(FILE_BLOCKED, {})
     muted_groups = load_json(FILE_MUTED, {})
     auto_like_ids = load_json(AUTO_LIKE_FILE, {})
+    _blocked_removed = False
+    for _uid in BLOCKED_AUTO_LIKE_UIDS:
+        if _uid in auto_like_ids:
+            auto_like_ids.pop(_uid, None)
+            _blocked_removed = True
+    if _blocked_removed:
+        save_json(AUTO_LIKE_FILE, auto_like_ids)
     _old = [g for g, c in muted_groups.items() if isinstance(c, dict) and c.get("auto")]
     for g in _old: muted_groups.pop(g, None)          # পুরনো লো-লাইক অটো-মিউট বাদ
     if _old: save_json(FILE_MUTED, muted_groups)
@@ -2093,6 +2101,9 @@ async def autolike_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(context.args) < 1 or len(context.args) > 2 or not context.args[0].isdigit():
         await reply(update, "❌ Usage: `/autolike <uid> [total_likes]`\nExample: `/autolike 11214489525 500`"); return
     target = context.args[0].strip()
+    if target in BLOCKED_AUTO_LIKE_UIDS:
+        await reply(update, "⛔ Auto Like is disabled for this UID.")
+        return
     if not uid_format_ok(target):
         await reply(update, "❌ UID must be 8–12 digits and not start with 0."); return
     target_likes = None
@@ -3197,6 +3208,10 @@ async def auto_like_daily_job(context):
         return
 
     for target, info in list(auto_like_ids.items()):
+        if str(target) in BLOCKED_AUTO_LIKE_UIDS:
+            auto_like_ids.pop(target, None)
+            save_auto_like()
+            continue
         if info.get("completed"):
             continue
 
