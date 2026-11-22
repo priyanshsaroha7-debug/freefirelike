@@ -2430,6 +2430,28 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _inflight.add(owner_id)
     proc = None
 
+    async def max_safe_edit(text):
+        try:
+            if proc.photo:
+                await proc.edit_caption(
+                    caption=text, parse_mode=ParseMode.MARKDOWN
+                )
+            else:
+                await proc.edit_text(
+                    text, parse_mode=ParseMode.MARKDOWN
+                )
+            return True
+        except Exception:
+            plain = text.replace("*", "").replace("`", "")
+            try:
+                if proc.photo:
+                    await proc.edit_caption(caption=plain)
+                else:
+                    await proc.edit_text(plain)
+                return True
+            except Exception:
+                return False
+
     try:
         proc = await update.effective_message.reply_text(
             f"⚡ *𝗘𝗥𝗜𝗫 𝗠𝗔𝗫 𝗟𝗜𝗞𝗘*\n{LINE}\n"
@@ -2522,14 +2544,14 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"📈 Before: *{before}*\n"
                 f"🔥 After: *{after}*"
             )
-            await safe_edit(proc, message)
+            await max_safe_edit(message)
             await react(update, "🎉")
 
         elif results and all(
             info.get("status") == "invalid_uid"
             for info, raw in results.values()
         ):
-            await safe_edit(proc, fmt_invalid_uid(target, region))
+            await max_safe_edit(fmt_invalid_uid(target, region))
             await react(update, "😐")
 
         else:
@@ -2540,7 +2562,7 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 + "\n".join(api_lines)
                 + f"\n{LINE}\n❌ Total Added: *0 Likes*"
             )
-            await safe_edit(proc, message)
+            await max_safe_edit(message)
             await react(update, "😐")
 
     except asyncio.CancelledError:
@@ -2548,11 +2570,12 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as exc:
         logger.warning("/max command failed: %s", exc.__class__.__name__)
         if proc is not None:
-            await safe_edit(proc, "❌ /max request failed.")
+            await max_safe_edit("❌ /max request failed.")
         else:
             await reply(update, "❌ /max request failed.")
     finally:
         _inflight.discard(owner_id)
+
 
 # ══════════════════════════════════════════════════
 #  PUBLIC ADMIN
