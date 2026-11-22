@@ -48,7 +48,7 @@ _FONT = {
     "S": [" ████", "█    ", " ███ ", "    █", "████ "],
     "A": [" ███ ", "█   █", "█████", "█   █", "█   █"],
 }
-_ICE = (231, 195, 159, 123, 87)          # উপর থেকে নিচে: সাদা বরফ → নীল বরফ
+_ICE = (231, 195, 159, 123, 87)          # top se bottom: white ice → blue ice
 
 def _c(n): return f"\033[38;5;{n}m"
 _R = "\033[0m"
@@ -72,7 +72,7 @@ def _stretch(line, h):
     return "".join(ch * h for ch in line)
 
 def clock_lines(w, wide):
-    """বড় ডিজিটাল ঘড়ি (ind সময়) — ৫ লাইন, মাঝখানে বসানো।"""
+    """badi digital clock (IST time) — 5 lines, center mein aligned."""
     tm = now_bd().strftime("%H:%M:%S")
     h = 2 if wide else 1
     out = []
@@ -134,7 +134,7 @@ def print_banner():
         return None
 
 class TermUI:
-    """উপরে ERIX ব্যানার, একদম নিচের লাইনে স্ট্যাটাস বার (স্ক্রল রিজিয়নে আটকানো)।"""
+    """upar ERIX banner, sabse neeche status bar (scroll region mein fixed)."""
     def __init__(self):
         self._lock = threading.RLock()
         self._status = ""
@@ -152,20 +152,20 @@ class TermUI:
         with self._lock:
             try:
                 rows = self._size_rows()
-                out = "\0337"                                   # কার্সর সেভ
-                if rows != self._rows:                           # কীবোর্ড খুললে/বন্ধ হলে
-                    if self._rows:                               # পুরনো বার মুছে ফেলা (আটকে থাকা সময় আর থাকবে না)
+                out = "\0337"                                   # cursor save
+                if rows != self._rows:                           # keyboard open/close hone par
+                    if self._rows:                               # purana bar clear karna (stale time display nahi rahega)
                         out += f"\033[{self._rows};1H\033[2K"
                     self._rows = rows
-                out += f"\033[1;{max(1, rows - 1)}r"            # স্ক্রল রিজিয়ন প্রতিবার ঠিক রাখা
+                out += f"\033[1;{max(1, rows - 1)}r"            # scroll region ko har baar sahi set rakhna
                 if self._clock:
                     crow, wide = self._clock
-                    if crow + 4 < rows:                          # জায়গা থাকলে বড় ঘড়ি আঁকা
+                    if crow + 4 < rows:                          # jagah ho to badi clock draw karna
                         w = shutil.get_terminal_size((40, 24)).columns
                         for i, ln in enumerate(clock_lines(w, wide and w >= 72)):
                             out += f"\033[{crow + i};1H\033[2K" + ln
                 bar = "\033[48;5;17m" + self._status + "\033[K\033[0m"
-                out += f"\033[{rows};1H" + bar + "\0338"       # নিচের লাইনে বার, কার্সর রিস্টোর
+                out += f"\033[{rows};1H" + bar + "\0338"       # neeche wali line par bar, cursor restore
                 sys.stdout.write(out); sys.stdout.flush()
             except Exception:
                 pass
@@ -271,7 +271,7 @@ FILE_BLOCKED = 'blocked_groups.json'
 FILE_MUTED = 'muted_groups.json'
 FILE_REFER = 'referrals.json'
 FILE_REFER_GOAL = 'refer_10plus.json'
-REFER_GOAL = 10     # এই সংখ্যা পূর্ণ হলে refer_10plus.json এ যাবে + মালিকের কাছে নোটিফিকেশন
+REFER_GOAL = 10     # ye number poora hone par refer_10plus.json mein jayega + owner ko notification
 OWNER_LINK = "https://t.me/UK_ERIX"
 GROUP_LINK = "https://t.me/freefireindia0like"   # Official Like Group
 
@@ -315,7 +315,7 @@ public = {"config": {"status": "on", "mode": "public", "limit": 1},
 photo_state = {"file_id": None, "set_by": None, "date": None}
 blocked_groups = {}
 referral = {"users": {}, "referred": {}, "pending": {}, "notified": [], "penalized": []}
-muted_groups = {}      # /like_bot_mute দেওয়া গ্রুপ — বট ওখানে একদম চুপ
+muted_groups = {}      # /like_bot_mute diye gaye groups — bot wahan bilkul silent rahega
 
 # ══════════════════════════════════════════════════
 #  ⏰ AUTO-LIKE (4:01 AM IST daily)
@@ -342,7 +342,7 @@ def admin_only(fn):
     return w
 
 def owner_only(fn):
-    """গ্রুপ/চ্যানেল ম্যানেজমেন্ট কমান্ড — অন্য কেউ চালালে বট চুপ থাকবে"""
+    """group/channel management command — koi aur chalaye to bot silent rahega"""
     async def w(update, context):
         if not update.effective_user or not is_owner(update.effective_user.id): return
         return await fn(update, context)
@@ -379,7 +379,7 @@ def save_json(p, d):
             tmp = p + ".tmp"
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(d, f, indent=2, ensure_ascii=False)
-            os.replace(tmp, p)   # atomic — মাঝপথে বন্ধ হলেও ফাইল নষ্ট হবে না
+            os.replace(tmp, p)   # atomic — beech mein process band ho tab bhi file corrupt nahi hogi
     except Exception as e: logger.error(f"save {p}: {e}")
 
 def load_data():
@@ -398,7 +398,7 @@ def load_data():
     if _blocked_removed:
         save_json(AUTO_LIKE_FILE, auto_like_ids)
     _old = [g for g, c in muted_groups.items() if isinstance(c, dict) and c.get("auto")]
-    for g in _old: muted_groups.pop(g, None)          # পুরনো লো-লাইক অটো-মিউট বাদ
+    for g in _old: muted_groups.pop(g, None)          # purana low-like auto-mute hatao
     if _old: save_json(FILE_MUTED, muted_groups)
     referral = load_json(FILE_REFER, referral)
     for k in ("users", "referred", "pending"): referral.setdefault(k, {})
@@ -584,7 +584,7 @@ def get_pub_limit(uid):
     if uid in _CO_IDS and not is_owner(uid): return 10
     base = _pub_base_limit(uid)
     if base >= 999999 or str(uid) in public["banned"]: return base
-    return base + shop_bonus(uid)      # 🛍 MyShop থেকে কেনা +limit
+    return base + shop_bonus(uid)      # 🛍 MyShop se kharida gaya +limit
 
 def _pub_base_limit(uid):
     if is_owner(uid): return 999999
@@ -638,7 +638,7 @@ async def user_in_100_community(bot, uid):
     return False
 
 def pub_join_keyboard(missing=None):
-    """missing দিলে শুধু যেগুলোতে ইউজার এখনো জয়েন করেনি সেগুলোর বাটন দেখায়"""
+    """missing dene par sirf unke buttons dikhata hai jinhe user ne abhi join nahi kiya"""
     fj = public["force_join"]
     if missing is None:
         missing = fj.get("groups", []) + fj.get("channels", [])
@@ -651,16 +651,16 @@ def pub_join_keyboard(missing=None):
         rows.append([cbtn("✅ ᴠᴇʀɪꜰʏ", "success", callback_data="verify_join")])
     return InlineKeyboardMarkup(rows) if rows else None
 
-_join_ok = {}          # uid -> expiry (সব ফোর্স-জয়েন পূরণ থাকলে)
-_join_ok_chats = {}    # uid -> কোন চ্যাট-সেটের জন্য ক্যাশ (লিস্ট বদলালে ক্যাশ বাতিল)
+_join_ok = {}          # uid -> expiry (sab force-join complete hone par)
+_join_ok_chats = {}    # uid -> kis chat-set ke liye cache (list badalne par cache invalidate)
 def _chat_sig(chats): return tuple(sorted(c.get("chat_id", 0) for c in chats))
 
 async def get_missing_joins(bot, uid):
-    """যেসব ফোর্স-জয়েন গ্রুপ/চ্যানেলে ইউজার এখনো নেই তার লিস্ট"""
+    """un force-join groups/channels ki list jinmein user abhi nahi hai"""
     fj = public["force_join"]
     chats = fj.get("groups", []) + fj.get("channels", [])
     now = _time.time()
-    # জয়েন করা ইউজারকে ৫ মিনিট আবার চেক করা হয় না (Telegram কল বাঁচে)
+    # joined user ko 5 minute tak dobara check nahi karte (Telegram calls bachti hain)
     if _join_ok.get(uid, 0) > now and _join_ok_chats.get(uid) == _chat_sig(chats):
         return []
 
@@ -669,10 +669,10 @@ async def get_missing_joins(bot, uid):
             m = await asyncio.wait_for(bot.get_chat_member(c['chat_id'], uid), timeout=6)
             return None if _is_member(m) else c
         except Exception as e:
-            # বট ওই চ্যাটে না থাকলে/নেটওয়ার্ক সমস্যায় সবাইকে আটকে না দিয়ে শুধু লগ রাখা হয়
+            # bot us chat mein na ho/network issue ho to users ko block karne ke bajay sirf log rakha jata hai
             logger.warning(f"pub_join chat={c.get('chat_id')} uid={uid}: {e.__class__.__name__}")
             return None
-    # সবগুলো গ্রুপ/চ্যানেল একসাথে চেক (আগে একটার পর একটা হতো)
+    # sabhi groups/channels ek saath check (pehle ek-ek karke hote the)
     res = await asyncio.gather(*(one(c) for c in chats))
     missing = [c for c in res if c]
     if not missing:
@@ -690,10 +690,10 @@ async def check_pub_join(bot, uid):
 #  ══════════ 4-API FALLBACK CALL (Fixed) ══════════
 # ══════════════════════════════════════════════════
 QUOTA_FALLBACK = os.getenv("QUOTA_FALLBACK", "1").strip() != "0"
-QUOTA_TTL = 900                 # সব API লিমিটে থাকলে ১৫ মিনিট আবার API কল করা হয় না
+QUOTA_TTL = 900                 # sabhi APIs limit par hon to 15 minute tak dobara API call nahi hoti
 _quota_cache = {}               # (region, uid) -> expiry
 _bad_uid = {}                   # (region, uid) -> expiry: the APIs said this UID does not exist (asked again after 1 hour)
-_inflight = set()               # একই ইউজারের একসাথে একাধিক রিকোয়েস্ট ঠেকানো
+_inflight = set()               # same user ki ek saath multiple requests rokna
 
 def _to_int(v):
     try: return int(v or 0)
@@ -703,15 +703,15 @@ def md_escape(t):
     return re.sub(r'([_*`\[])', r'\\\1', str(t))
 
 _api_session = None
-_api_down = {}          # api name -> সময় পর্যন্ত স্কিপ (টাইমআউট/এরর হলে ৪৫ সেকেন্ড)
-API_DOWN_SECS = 120      # টাইমআউট/এরর দেওয়া API এতক্ষণ স্কিপ — পরের ইউজারদের আর অপেক্ষা করতে হয় না
-HEDGE_SECS = float(os.getenv("HEDGE_SECS", "0"))   # 0 = strict one-by-one (the next API starts only after the current one answered or timed out)   # বর্তমান API এতক্ষণে সাড়া না দিলে পরের API-ও চালু (প্রথমটা বন্ধ না করে)
-_api_liked = {}          # (api name, uid) -> তারিখ: আজ এই API এই UID-তে লাইক দিয়েছে (পরে লিমিট বললে সেটা UID-র লিমিট, API-র নয়)
+_api_down = {}          # api name -> is time tak skip (timeout/error hone par 45 seconds)
+API_DOWN_SECS = 120      # timeout/error dene wali API ko itni der skip — next users ko wait nahi karna padta
+HEDGE_SECS = float(os.getenv("HEDGE_SECS", "0"))   # 0 = strict one-by-one (the next API starts only after the current one answered or timed out)   # current API itni der mein response na de to next API bhi start (pehli ko cancel kiye bina)
+_api_liked = {}          # (api name, uid) -> date: aaj is API ne is UID ko likes diye (baad mein limit kahe to woh UID ki limit hai, API ki nahi)
 _uid_quota = {}          # (api name, uid) -> time of the refusal (asked again after UID_QUOTA_TTL seconds)
-API_TIMEOUT = 8          # প্রতিটি API-র সর্বোচ্চ অপেক্ষা (সেকেন্ড) — স্লো হলে পরের API-তে যাবে
+API_TIMEOUT = 8          # har API ka maximum wait (seconds) — slow ho to next API par jayega
 
 def get_api_session():
-    """একটাই শেয়ার্ড সেশন — প্রতি লাইকে নতুন TLS হ্যান্ডশেক করতে হয় না"""
+    """ek hi shared session — har like par naya TLS handshake nahi karna padta"""
     global _api_session
     if _api_session is None or _api_session.closed:
         _api_session = aiohttp.ClientSession(
@@ -719,7 +719,7 @@ def get_api_session():
     return _api_session
 
 async def _call_one_api(session, api, region, uid):
-    """একটা API-তে কল। রিটার্ন: (name, info_dict, raw_data_or_None)"""
+    """ek API ko call. Return: (name, info_dict, raw_data_or_None)"""
     name = api["name"]
     try:
         async with session.get(
@@ -736,7 +736,7 @@ async def _call_one_api(session, api, region, uid):
         _api_down[name] = _time.time() + API_DOWN_SECS
         return name, {"status": "error", "likes": 0, "error": "timeout"}, None
     except Exception as e:
-        # e-র টেক্সটে key সহ URL থাকতে পারে, তাই শুধু টাইপ লগ করা হয়
+        # e ke text mein key wala URL ho sakta hai, isliye sirf type log hota hai
         _api_down[name] = _time.time() + API_DOWN_SECS
         logger.warning(f"{name} request failed: {e.__class__.__name__}")
         return name, {"status": "error", "likes": 0, "error": e.__class__.__name__}, None
@@ -746,22 +746,22 @@ async def _call_one_api(session, api, region, uid):
 
     st = _to_int(data.get("status"))
     given = _to_int(data.get("LikesGivenByAPI"))
-    _api_down.pop(name, None)                      # সাড়া দিয়েছে = আবার সুস্থ
+    _api_down.pop(name, None)                      # response diya = API phir se healthy
     if st == 1 and given > 0:
         return name, {"status": "ok", "likes": given}, data
     if st not in (1, 2):                           # the API says the UID itself is wrong
         if looks_invalid_uid(data.get("error") or data.get("message") or data.get("msg")):
             return name, {"status": "invalid_uid", "likes": 0}, data
-    if st in (1, 2):                               # লাইক 0 / status 2 = লিমিট শেষ
+    if st in (1, 2):                               # likes 0 / status 2 = limit khatam
         return name, {"status": "quota", "likes": 0}, data
     return name, {"status": "error", "likes": 0,
                   "error": str(data.get("error") or f"status {st}")[:60]}, data
 
-# ── API হেলথ: টানা API_MAX_FAILS বার ফেল করলে ওই দিনের জন্য API বন্ধ (ind সময় ১২টায় রিসেট) ──
-API_MAX_FAILS = 0        # 0 = অটো-বন্ধ সিস্টেম OFF (আগের মতো সব API সবসময় চলবে) | 4 = টানা ৪ বার ফেলে সেদিনের জন্য বন্ধ
+# ── API health: lagatar API_MAX_FAILS baar fail hone par us din ke liye API band (IST mein raat 12 baje reset) ──
+API_MAX_FAILS = 0        # 0 = auto-disable system OFF (pehle ki tarah sab APIs hamesha chalengi) | 4 = lagatar 4 baar fail hone par us din ke liye band
 FILE_API_HEALTH = "api_health.json"
-API_QUOTA_STRIKES = int(os.getenv("API_QUOTA_STRIKES", "5") or 5)    # (was 1 = switched an API off after ONE refusal)  # এতগুলো আলাদা UID-তে (লাইক দিতে না পেরে, অথচ পরের API দিতে পেরেছে) → API-র আজকের মেয়াদ শেষ ধরে বন্ধ। ১ = সঙ্গে সঙ্গে বন্ধ
-_BOT_REF = None          # post_init-এ বসে — মালিককে নোটিশ পাঠাতে
+API_QUOTA_STRIKES = int(os.getenv("API_QUOTA_STRIKES", "5") or 5)    # (was 1 = switched an API off after ONE refusal)  # itne alag UIDs par (ye API like nahi de payi, lekin next API de payi) → API ka aaj ka quota khatam maan kar band. 1 = turant band
+_BOT_REF = None          # post_init mein set hota hai — owner ko notice bhejne ke liye
 _api_health = load_json(FILE_API_HEALTH, {"date": "", "fails": {}, "disabled": [], "quota": {}})
 if not isinstance(_api_health, dict): _api_health = {"date": "", "fails": {}, "disabled": [], "quota": {}}
 _api_health.setdefault("fails", {}); _api_health.setdefault("disabled", []); _api_health.setdefault("quota", {})
@@ -843,7 +843,7 @@ def active_apis():
     return [a for a in APIS if not api_disabled(a["name"])]
 
 def api_record(name, ok):
-    """সফল হলে কাউন্টার ০; ফেল হলে +১, টানা ৪ বার হলে আজকের জন্য বন্ধ।"""
+    """success par counter 0; fail par +1, lagatar 4 baar par aaj ke liye band."""
     if API_MAX_FAILS <= 0: return
     _health_roll()
     if ok:
@@ -859,7 +859,7 @@ def api_record(name, ok):
     save_json(FILE_API_HEALTH, _api_health)
 
 def _notify_owner(text):
-    """মালিকের ইনবক্সে নোটিশ (ব্যাকগ্রাউন্ডে, লাইক আটকায় না)।"""
+    """owner ke inbox mein notice (background mein, like ko block nahi karta)."""
     if _BOT_REF is None: return
     async def _send():
         for oid in OWNER_IDS:
@@ -873,8 +873,8 @@ def api_quota_clear(name):
         save_json(FILE_API_HEALTH, _api_health)
 
 def api_quota_hit(name, uid):
-    """API লাইক দিতে পারেনি অথচ পরের API দিয়েছে। আলাদা আলাদা UID-তে API_QUOTA_STRIKES বার হলে
-       ধরে নেওয়া হয় ওই API-র আজকের মেয়াদ শেষ → আজকের জন্য বন্ধ + মালিককে নোটিশ।"""
+    """API likes nahi de payi lekin next API ne diye. Alag-alag UIDs par API_QUOTA_STRIKES baar hone par
+       maan liya jata hai ki us API ka aaj ka quota khatam → aaj ke liye band + owner ko notice."""
     _health_roll()
     if name in _api_health["disabled"]: return
     if _api_liked.get((name, str(uid))) == api_day(): return   # this API already liked this UID today -> UID limit, not an API limit
@@ -933,10 +933,10 @@ async def call_api_with_fallback(region, uid):
 
     session = get_api_session()
     _now = _time.time()
-    # কিছুক্ষণ আগে ডাউন থাকা API স্কিপ (সবগুলো ডাউন হলে সবই চেষ্টা)
+    # kuch der pehle down API ko skip (sabhi down hon to sabhi ko try)
     live = [a for a in enabled if _api_down.get(a["name"], 0) <= _now] or list(enabled)
 
-    # আজ এই UID-তে যে API আগেই "লিমিট" দিয়েছে তাকে আবার ডাকা হয় না (সময় বাঁচে)
+    # aaj is UID par jis API ne pehle hi "limit" diya hai use dobara call nahi karte (time bachta hai)
     _t = api_day()
     if len(_uid_quota) > 5000:
         for k in [k for k, v in _uid_quota.items() if _now - v > UID_QUOTA_TTL]: _uid_quota.pop(k, None)
@@ -962,7 +962,7 @@ async def call_api_with_fallback(region, uid):
     try:
         _start_next()
         while running and winner is None and invalid_hits[0] < min(2, len(tryable)):
-            # চলমান API সাড়া না দিলে HEDGE_SECS পর পরের API-ও শুরু (থাকলে); নইলে শেষ অপেক্ষা
+            # running API response na de to HEDGE_SECS ke baad next API bhi start (agar available ho); warna wait jari
             wait_t = HEDGE_SECS if (queue and HEDGE_SECS > 0) else None
             done, _ = await asyncio.wait(list(running), timeout=wait_t, return_when=asyncio.FIRST_COMPLETED)
             if not done:
@@ -983,9 +983,9 @@ async def call_api_with_fallback(region, uid):
                 if info["status"] == "ok" and winner is None:
                     winner = (name, info, data)
             if winner is None and not running and queue:
-                _start_next()          # ফেল হয়েছে → সঙ্গে সঙ্গে পরের API, অপেক্ষা ছাড়া
+                _start_next()          # fail hua → turant next API, bina wait
     finally:
-        for t in running:              # বাকি চলমান রিকোয়েস্ট বাতিল
+        for t in running:              # baaki running requests cancel
             t.cancel()
         if running:
             await asyncio.gather(*running, return_exceptions=True)
@@ -994,8 +994,8 @@ async def call_api_with_fallback(region, uid):
         _bad_uid[ck] = _time.time() + 3600
         return {"invalid_uid": True, "UID": str(uid), "per_api": per_api}
 
-    # হেলথ আপডেট: error সবসময় ফেল গোনা হয়। quota শুধু তখনই ফেল যখন পরের API লাইক দিতে পেরেছে
-    # (সব API quota দিলে বুঝতে হবে UID-র নিজের লিমিট শেষ — API-র দোষ নয়)।
+    # health update: error ko hamesha failure gina jata hai. quota ko failure tabhi gina jata hai jab next API likes de payi
+    # (sabhi APIs quota dein to samjho UID ki apni limit khatam hai — API ki galti nahi).
     if winner:
         if _api_health.get("allq"):
             _api_health["allq"] = []; save_json(FILE_API_HEALTH, _api_health)
@@ -1028,7 +1028,7 @@ async def call_api_with_fallback(region, uid):
     for other in APIS:
         if api_disabled(other["name"]) and other["name"] not in per_api:
             per_api[other["name"]] = {"status": "disabled", "likes": 0}
-        elif other not in live and other["name"] not in per_api:   # ডাউন থাকায় স্কিপ
+        elif other not in live and other["name"] not in per_api:   # down hone ki wajah se skip
             per_api[other["name"]] = {"status": "error", "likes": 0, "error": "temporarily down"}
         per_api.setdefault(other["name"], {"status": "skipped", "likes": 0})
 
@@ -1209,7 +1209,7 @@ def fmt_success(used_api, player, uid, region, before, given, after, per_api=Non
     )
 
 def limit_footer(uid, is_100=False):
-    """লাইক সাকসেস মেসেজের নিচে ইউজারের ডেইলি লিমিট (এডমিন = ∞ Unlimited)"""
+    """like success message ke neeche user ki daily limit (admin = ∞ Unlimited)"""
     lim = get_100_limit(uid) if is_100 else get_pub_limit(uid)
     used = get_100_used(uid) if is_100 else get_pub_used(uid)
     if lim >= 999999:
@@ -1850,7 +1850,7 @@ async def xxx_add_channel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE
 #  LIKE COMMANDS
 # ══════════════════════════════════════════════════
 async def safe_edit(proc, text):
-    """Markdown ভাঙলেও (নিকনেমে _ * থাকলে) মেসেজ আটকে থাকবে না"""
+    """Markdown break hone par bhi (nickname mein _ * ho) message nahi atkega"""
     for pm in (ParseMode.HTML, ParseMode.MARKDOWN, None):
         t = text if pm else text.replace("*", "").replace("`", "").replace("<", "").replace(">", "")
         try:
@@ -1859,7 +1859,7 @@ async def safe_edit(proc, text):
             return True
         except Exception as e:
             if "not modified" in str(e).lower(): return True
-            if "too long" in str(e).lower() and proc.photo:      # ছবির ক্যাপশন ১০২৪ ছাড়ালে নতুন মেসেজে পাঠাও
+            if "too long" in str(e).lower() and proc.photo:      # photo caption 1024 se zyada ho to naye message mein bhejo
                 try: await proc.reply_text(t, parse_mode=pm); return True
                 except Exception: pass
     return False
@@ -1871,7 +1871,7 @@ def remember_name(user):
 
 async def _do_like(update, context, target, region, is_100=False):
     uid = update.effective_user.id
-    # একই ইউজার একসাথে অনেক কমান্ড দিয়ে লিমিট টপকাতে পারবে না
+    # same user ek saath kai commands dekar limit cross nahi kar payega
     if not is_admin(uid):
         if uid in _inflight:
             await reply(update, "⏳ Your previous request is still processing, please wait."); return
@@ -1882,7 +1882,7 @@ async def _do_like(update, context, target, region, is_100=False):
         _inflight.discard(uid)
 
 # ══════════════════════════════════════════════════
-#  💎 PREMIUM LOADING + 🎴 লাইকের আগে স্টিকার
+#  💎 PREMIUM LOADING + 🎴 like se pehle sticker
 # ══════════════════════════════════════════════════
 LIKE_STICKER_PACK = "Haffffffff8"      # likes were given (sent at the end of the like)
 FAIL_STICKER_PACK = "AlyaBottss"       # likes could not be given
@@ -1890,8 +1890,8 @@ JOIN_STICKER_PACK = "AlyaBotss"        # user is asked to join a group/channel
 ADMIN_STICKER_PACK = "ascccccuy"       # the owner took a like
 INVALID_STICKER_PACK = "Asdfffff8"     # the user typed a wrong UID
 _STK = {}                              # pack -> {"ids": [...], "t": ts}
-LOAD_SECS = 3.0          # বারটা প্রায় এই সময়ে ৯৫% এ পৌঁছায় (API শেষ হলেই ফল দেখায়)
-LOAD_TICK = 2.0           # কত সেকেন্ড পরপর মেসেজ এডিট (ফ্লাড লিমিট এড়াতে)
+LOAD_SECS = 3.0          # bar lagbhag itne time mein 95% tak pahunchta hai (API finish hote hi result dikhata hai)
+LOAD_TICK = 2.0           # kitne seconds ke interval par message edit (flood limit se bachne ke liye)
 _SPIN = ("◐", "◓", "◑", "◒")
 _STAGES = (
     (0,  "🔌 Connecting to premium servers"),
@@ -1902,7 +1902,7 @@ _STAGES = (
 )
 
 async def _pick_like_sticker(bot, pack=None):
-    """প্যাক থেকে র‍্যান্ডম স্টিকার (প্যাক ১ ঘণ্টা ক্যাশ)।"""
+    """pack se random sticker (pack 1 hour cache)."""
     pack = pack or LIKE_STICKER_PACK
     try:
         c = _STK.get(pack) or {"ids": [], "t": 0.0}
@@ -1919,7 +1919,7 @@ async def _pick_like_sticker(bot, pack=None):
 
 async def send_pack_sticker(update, context, pack):
     return
-    """প্যাক থেকে র‍্যান্ডম স্টিকার রিপ্লাই করে পাঠায় (ডিলিট হয় না)। এরর হলে চুপচাপ স্কিপ।"""
+    """pack se random sticker reply mein bhejta hai (delete nahi hota). Error ho to quietly skip."""
     try:
         sid = await asyncio.wait_for(_pick_like_sticker(context.bot, pack), timeout=4)
         if sid:
@@ -1962,7 +1962,7 @@ async def _do_like_inner(update, context, target, region, is_100):
     stk_holder = []
     try:
         ok = await _do_like_core(update, context, target, region, is_100, stk_holder)
-        if ok is not None:                                # ফলাফল দেখানোর পর স্টিকার
+        if ok is not None:                                # result dikhane ke baad sticker
             pass
     finally:
         for m in stk_holder:
@@ -1972,7 +1972,7 @@ async def _do_like_inner(update, context, target, region, is_100):
 async def _do_like_core(update, context, target, region, is_100, stk_holder):
     uid = update.effective_user.id
     proc_text = _loading_text(target, region, 0, 0)
-    # API শুরু করার আগে স্টিকার লোডে অপেক্ষা না করে সঙ্গে সঙ্গে loading message দেখানো হয়।
+    # API start karne se pehle sticker load ka wait kiye bina turant loading message dikhaya jata hai.
     stk_msg = None
     fid = photo_state.get("file_id")
     try:
@@ -2075,10 +2075,10 @@ LIKE_USAGE = (
 )
 
 def parse_like_args(args):
-    """রিটার্ন: (uid, region) বা None।
-       - ১টি আর্গুমেন্ট হলে → শুধু ind
-       - ২টি হলে → region+uid (শুধু /like <region> <uid>)
-       - region অবশ্যই ALLOWED_REGIONS-এর মধ্যে থাকতে হবে"""
+    """Return: (uid, region) ya None.
+       - 1 argument ho to → sirf ind
+       - 2 hon to → region+uid (sirf /like <region> <uid>)
+       - region ALLOWED_REGIONS ke andar hona chahiye"""
     args = [a.strip() for a in args if a.strip()]
     if len(args) == 1:
         return (args[0], DEFAULT_LIKE_REGION) if args[0].isdigit() else None
@@ -2249,7 +2249,7 @@ async def _vlike(update, context, api_idx):
         return
 
     if chat.type == "private" and not is_admin(uid):
-        await reply(update, f"🚫 *𝗜𝗡𝗕𝗢𝗫 𝗡𝗢𝗧 𝗔𝗟𝗟𝗢𝗪𝗘𝗗*\\n{LINE}\\nThis command only works in groups.")
+        await reply(update, f"🚫 *𝗜𝗡𝗕𝗢𝗫 𝗡𝗢𝗧 𝗔𝗟𝗟𝗢𝗪𝗘𝗗*\n{LINE}\nThis command only works in groups.")
         return
 
     if chat.type != "private" and not is_owner(uid) and str(chat.id) not in public["groups"]:
@@ -2283,7 +2283,7 @@ async def _vlike(update, context, api_idx):
         if missing:
             await react(update, "😐")
             await update.effective_message.reply_text(
-                f"🔒 *𝗝𝗢𝗜𝗡 𝗥𝗘𝗤𝗨𝗜𝗥𝗘𝗗*\\n{LINE}\\nJoin the groups/channels below, then tap *Verify* 👇",
+                f"🔒 *𝗝𝗢𝗜𝗡 𝗥𝗘𝗤𝗨𝗜𝗥𝗘𝗗*\n{LINE}\nJoin the groups/channels below, then tap *Verify* 👇",
                 parse_mode=ParseMode.MARKDOWN,
                 reply_markup=pub_join_keyboard(missing))
             await send_pack_sticker(update, context, JOIN_STICKER_PACK)
@@ -2741,7 +2741,7 @@ async def like_bot_mute_cmd(update, context):
                          "username": f"@{chat.username}" if chat.username else None,
                          "by": update.effective_user.id, "date": today_str()}
     save_muted()
-    # গ্রুপে কিছুই লেখা হবে না — শুধু এডমিনকে ইনবক্সে জানানো হবে (বট স্টার্ট করা থাকলে)
+    # group mein kuch nahi likha jayega — sirf admin ko inbox mein bataya jayega (agar bot started ho)
     try:
         await context.bot.send_message(update.effective_user.id,
             f"🔇 Muted\n📛 {chat.title}\n🆔 {gid}\nUnmute: send /like_bot_unmute in the group")
@@ -3122,7 +3122,7 @@ async def callback_handler(update, context):
         else:
             await q.answer(f"❌ You still need to join {len(missing)} more!", show_alert=True)
             try: await q.message.edit_reply_markup(reply_markup=with_add_button(pub_join_keyboard(missing)))
-            except Exception: pass   # বাটন একই থাকলে Telegram "not modified" দেয় — সমস্যা নেই
+            except Exception: pass   # button same ho to Telegram "not modified" deta hai — koi issue nahi
         return
     await q.answer()
 
@@ -3260,7 +3260,7 @@ async def autolist_cmd(update, context):
 async def autorm_cmd(update, context):
     if not context.args:
         await update.effective_message.reply_text(
-            "❌ Usage:\\n/autorm UID\\n/autorm all"
+            "❌ Usage:\n/autorm UID\n/autorm all"
         )
         return
 
@@ -3469,9 +3469,9 @@ async def auto_like_daily_job(context):
 
 # ══════════════════════════════════════════════════
 #  🎁 REFERRAL SYSTEM
-#  /myrefer          → রেফার লিংক + প্রোফাইল (সবার জন্য)
-#  /all_user_refer   → সবার রেফার লিস্ট (এডমিন, ইনবক্সে)
-#  /med_x <id> <n>   → রেফার সেট / +বাড়াও / -কমাও (এডমিন)
+#  /myrefer          → refer link + profile (sabke liye)
+#  /all_user_refer   → sabki refer list (admin, inbox mein)
+#  /med_x <id> <n>   → refer set / +badhao / -ghatao (admin)
 # ══════════════════════════════════════════════════
 def save_refer(): save_json(FILE_REFER, referral)
 
@@ -3479,7 +3479,7 @@ def refer_link(uid):
     return f"https://t.me/{BOT_USERNAME}?start=ref_{uid}" if BOT_USERNAME else "—"
 
 def _ref_entry(uid, user=None):
-    """ইউজারের রেফার এন্ট্রি (না থাকলে বানায়), নাম/ইউজারনেম আপডেট রাখে"""
+    """user ki refer entry (na ho to banata hai), name/username update rakhta hai"""
     e = referral["users"].setdefault(str(uid), {
         "name": public.get("names", {}).get(str(uid), f"User {str(uid)[-4:]}"),
         "username": "", "count": 0, "since": today_str()})
@@ -3508,7 +3508,7 @@ def refer_goal_users():
     return out
 
 def write_goal_file():
-    """১০+ রেফারকারীদের লিস্ট refer_10plus.json এ সেভ"""
+    """10+ referrers ki list refer_10plus.json mein save"""
     data = {"goal": REFER_GOAL, "updated": now_bd().strftime("%Y-%m-%d %H:%M:%S"),
             "total": 0, "users": refer_goal_users()}
     data["total"] = len(data["users"])
@@ -3520,7 +3520,7 @@ def refer_bar(n):
     return "▰" * filled + "▱" * (10 - filled)
 
 def refer_register(user, payload):
-    """/start ref_<id> — শুধু নতুন ইউজার pending এ যাবে (জয়েন শেষ হলে কাউন্ট হবে)"""
+    """/start ref_<id> — sirf naye user pending mein jayenge (join complete hone par count hoga)"""
     try:
         rid = int(payload[4:])
     except (ValueError, IndexError):
@@ -3529,7 +3529,7 @@ def refer_register(user, payload):
     if rid == uid or user.is_bot or is_admin(uid): return
     s = str(uid)
     if s in referral["referred"] or s in referral["pending"]: return
-    if s in public.get("names", {}): return            # আগে থেকেই বটের ইউজার
+    if s in public.get("names", {}): return            # pehle se bot ka user
     referral["pending"][s] = rid
     save_refer()
 
@@ -3537,13 +3537,13 @@ def profile_link(uid, username=""):
     return f"https://t.me/{username}" if username else f"tg://user?id={uid}"
 
 async def goal_check(bot, uid):
-    """রেফার REFER_GOAL (১০) বা তার বেশি হলে মালিকের কাছে ইউজারনেম + প্রোফাইল লিংক সহ নোটিফিকেশন (একবারই)"""
+    """refer REFER_GOAL (10) ya zyada hone par owner ko username + profile link ke saath notification (sirf ek baar)"""
     uid = int(uid)
     e = referral["users"].get(str(uid))
     if not e: return
     n = int(e.get("count", 0))
     if n < REFER_GOAL:
-        if uid in referral["notified"]:           # কমিয়ে দিলে আবার ১০ ছুঁলে নতুন করে জানাবে
+        if uid in referral["notified"]:           # kam karne par phir 10 pahunchne par dobara notify karega
             referral["notified"].remove(uid); save_refer()
         return
     if uid in referral["notified"] or is_admin(uid): return
@@ -3565,7 +3565,7 @@ async def goal_check(bot, uid):
         except Exception as ex: logger.warning(f"goal notify {aid}: {ex}")
 
 async def refer_credit(context, user):
-    """নতুন ইউজার ফোর্স-জয়েন পার করলে রেফারারের কাউন্ট +1 ও মালিকের কাছে নোটিফিকেশন"""
+    """naya user force-join complete kare to referrer count +1 aur owner ko notification"""
     s = str(user.id)
     rid = referral["pending"].pop(s, None)
     if rid is None: return
@@ -3573,7 +3573,7 @@ async def refer_credit(context, user):
         save_refer(); return
     referral["referred"][s] = rid
     e = _ref_entry(rid)
-    if e.get("name", "").startswith("User "):      # রেফারার নাম জানা না থাকলে টেলিগ্রাম থেকে আনো
+    if e.get("name", "").startswith("User "):      # referrer ka naam pata na ho to Telegram se lao
         try:
             ch = await context.bot.get_chat(rid)
             e["name"] = (ch.full_name or e["name"])[:40]; e["username"] = ch.username or ""
@@ -3638,7 +3638,7 @@ async def myrefer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, text, reply_markup=kb)
 
 async def myshop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/myshop — শুধু 🛍 MyShop দেখায় (প্রিমিয়াম ডিজাইন)"""
+    """/myshop — sirf 🛍 MyShop dikhata hai (premium design)"""
     chat = update.effective_chat
     user = update.effective_user
     if chat.type != "private" and is_group_blocked(chat.id): return
@@ -3646,7 +3646,7 @@ async def myshop_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await reply(update, shop_text(user.id, user.first_name or "User"), reply_markup=shop_kb(user.id))
 
 async def leaderboard_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/leaderboard — সবচেয়ে বেশি রেফারকারী টপ ১ এ"""
+    """/leaderboard — sabse zyada referrals wale ko top 1 par dikhata hai"""
     chat = update.effective_chat
     user = update.effective_user
     if chat.type != "private" and is_group_blocked(chat.id): return
@@ -3747,11 +3747,11 @@ async def med_x_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 #  🛍 MYSHOP — referral coins  (1 referral = 1 coin)
 #  ➕ +1 daily like limit ........ 2 coins
 #  ⚡ 7 days Auto Like ........... 7 coins   (daily 04:10 AM ind time)
-#  ⚡ Auto Like কেনা যায় শুধু MAIN bot-এ (@UK_ERIX) — অন্য বট থেকে main bot-এ পাঠানো হয়
-#  coins = referral count - coins spent   (shop.json এ spent/bonus/auto সেভ হয়)
+#  ⚡ Auto Like sirf MAIN bot (@UK_ERIX) se kharida ja sakta hai — doosre bot se main bot par bheja jata hai
+#  coins = referral count - coins spent   (shop.json mein spent/bonus/auto save hota hai)
 # ══════════════════════════════════════════════════
 FILE_SHOP = 'shop.json'
-SHOP_LIMIT_PRICE = 2                 # প্রথম +1 limit = 2 coins; এরপর প্রতিবার দাম +1 (2, 3, 4, 5 ...)
+SHOP_LIMIT_PRICE = 2                 # pehla +1 limit = 2 coins; uske baad har baar price +1 (2, 3, 4, 5 ...)
 SHOP_AUTO_PRICE = 7                  # legacy default; selected duration is priced 1 coin/day
 AUTO_DAY_OPTIONS = (7, 10, 15, 30, 60, 90, 120, 150, 180)   # bought with CREDITS: 1 credit = 1 day
 MAIN_BOT_USERNAME = (os.getenv('MAIN_BOT_USERNAME') or 'UK_ERIX').lstrip('@')
@@ -3759,7 +3759,7 @@ MAIN_BOT_AUTO_URL = f"https://t.me/{MAIN_BOT_USERNAME}"
 MAIN_BOT_CPLAN_URL = f"https://t.me/{MAIN_BOT_USERNAME}"
 COIN_PLAN_DAYS = 5          # /myrefer: 5 days of Premium Auto Like ...
 COIN_PLAN_PRICE = 10        # ... for 10 coins (coins only)
-SHOP_CB_ACTS = ('lim', 'auto', 'days', 'back', 'srv', 'cancel', 'ok', 'home', 'cplan', 'store')   # এই callback থাকলে মেসেজটা Shop স্ক্রিন
+SHOP_CB_ACTS = ('lim', 'auto', 'days', 'back', 'srv', 'cancel', 'ok', 'home', 'cplan', 'store')   # ye callback ho to message Shop screen hota hai
 
 def is_main_bot():
     return (BOT_USERNAME or "").strip().lstrip("@").lower() == MAIN_BOT_USERNAME.lower()
@@ -3773,15 +3773,15 @@ def is_shop_markup(markup):
             if len(p) >= 2 and p[0] == 'shop' and p[1] in SHOP_CB_ACTS: return True
     return False
 SHOP_AUTO_DAYS = 7
-AUTO_HOUR, AUTO_MINUTE = 4, 10       # ind time — প্রথম বটের মতোই 04:10 AM
+AUTO_HOUR, AUTO_MINUTE = 4, 10       # IST time — pehle bot ki tarah 04:10 AM
 AUTO_TIME_LABEL = "04:10 AM"
-AUTO_MAX_TRIES = 3                   # একদিনে একটা UID-তে সর্বোচ্চ কয়বার চেষ্টা
-AUTO_WAIT_SECS = 600                 # UID দেওয়ার জন্য ১০ মিনিট সময়
+AUTO_MAX_TRIES = 3                   # ek din mein ek UID par maximum attempts
+AUTO_WAIT_SECS = 600                 # UID dene ke liye 10 minute ka time
 REGION_FLAGS = {"ind": "🇮🇳", "pk": "🇵🇰", "sg": "🇸🇬", "id": "🇮🇩", "br": "🇧🇷",
                 "us": "🇺🇸", "ru": "🇷🇺", "th": "🇹🇭", "vn": "🇻🇳", "tw": "🇹🇼", "me": "🌍", "cis": "🌐"}
 
 shop = {"users": {}, "auto": {}}
-auto_tries = {}                      # (sub_key, date) -> চেষ্টার সংখ্যা
+auto_tries = {}                      # (sub_key, date) -> attempt count
 auto_lock = asyncio.Lock()
 
 def save_shop(): save_json(FILE_SHOP, shop)
@@ -3799,7 +3799,7 @@ def shop_bonus(uid):
     return int(shop["users"].get(str(uid), {}).get("bonus", 0))
 
 def limit_price(uid):
-    """পরের +1 limit-এর দাম = বেস দাম + এ পর্যন্ত কেনা limit সংখ্যা"""
+    """agle +1 limit ka price = base price + ab tak kharide gaye limits ki sankhya"""
     return SHOP_LIMIT_PRICE + shop_bonus(uid)
 
 def coin_balance(uid):
@@ -4193,7 +4193,7 @@ async def shop_callback(update, context):
         await q.answer()
 
 # ══════════════════════════════════════════════════
-#  💰 /bal — কারো মেসেজে রিপ্লাই দিয়ে /bal = তার কয়েন | এডমিন 🎁 Gift Coins
+#  💰 /bal — kisi ke message ka reply karke /bal = uske coins | admin 🎁 Gift Coins
 # ══════════════════════════════════════════════════
 GIFT_WAIT_SECS = 300
 
@@ -4229,7 +4229,7 @@ async def bal_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if target.is_bot:
         await reply(update, "🤖 Bots have no coins."); return
     kb = None
-    if is_owner(me.id):                          # 🎁 Coin gift শুধু মূল মালিকের জন্য
+    if is_owner(me.id):                          # 🎁 Coin gift sirf main owner ke liye
         kb = InlineKeyboardMarkup([[cbtn("🎁 ɢɪꜰᴛ ᴄᴏɪɴꜱ", "success", callback_data=f"bal:gift:{me.id}:{target.id}")]])
     await reply(update, bal_text(target), reply_markup=kb)
 
@@ -4278,7 +4278,7 @@ async def gift_input(update, context):
     except Exception: pass
     raise ApplicationHandlerStop
 
-# ───────── daily auto-like (প্রতিদিন 04:10 AM ind) ─────────
+# ───────── daily auto-like (har din 04:10 AM IST) ─────────
 async def _auto_send(bot, owner, text):
     plain = text.replace("*", "").replace("`", "")
     try:
@@ -4304,6 +4304,76 @@ def fmt_premium_success(data, region, uid, given):
             f"📊 𝗕𝗘𝗙𝗢𝗥𝗘 : *{data.get('LikesbeforeCommand', 0)}*\n"
             f"💎 𝗔𝗗𝗗𝗘𝗗 : *+{given}*\n"
             f"🔥 𝗔𝗙𝗧𝗘𝗥 : *{data.get('LikesafterCommand', 0)}*\n{LINE}")
+
+@owner_only
+async def premiumlist_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    auto = shop.setdefault("auto", {})
+    if not auto:
+        await reply(update, "📭 No Premium Auto Like entries found.")
+        return
+
+    lines = ["⚡ PREMIUM AUTO LIKE LIST", LINE]
+    for key, v in list(auto.items()):
+        if not isinstance(v, dict):
+            continue
+        uid = str(v.get("uid", str(key).split("_")[0]))
+        region = str(v.get("region", "unknown")).upper()
+        days = int(v.get("days_remaining", 0) or 0)
+        status = "COMPLETED" if v.get("completed") else "ACTIVE"
+        owner = v.get("owner", "unknown")
+        lines.append(
+            f"UID: {uid}\nRegion: {region}\nDays left: {days}\n"
+            f"Owner: {owner}\nStatus: {status}\nKey: {key}\n{LINE}"
+        )
+
+    msg = "\n".join(lines)
+    for i in range(0, len(msg), 3500):
+        await reply(update, msg[i:i+3500])
+
+
+@owner_only
+async def premiumrm_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await reply(update, "Usage:\n/premiumrm UID\n/premiumrm all")
+        return
+
+    target = str(context.args[0]).strip().lower()
+    auto = shop.setdefault("auto", {})
+
+    if target == "all":
+        removed = list(auto.keys())
+        auto.clear()
+    else:
+        if not target.isdigit():
+            await reply(update, "❌ UID galat hai. Use /premiumrm UID")
+            return
+
+        removed = []
+        for key, value in list(auto.items()):
+            saved_uid = str(value.get("uid", "")) if isinstance(value, dict) else ""
+            key_uid = str(key).split("_", 1)[0]
+            if saved_uid == target or key_uid == target:
+                removed.append(key)
+                del auto[key]
+
+    if not removed:
+        await reply(update, f"❌ Premium Auto Like entry nahi mili: {target}")
+        return
+
+    save_shop()
+
+    # Removed entries ke retry counters bhi clear karo.
+    for item in list(auto_tries):
+        if item[0] in removed:
+            auto_tries.pop(item, None)
+
+    await reply(
+        update,
+        "✅ PREMIUM AUTO LIKE REMOVED\n"
+        f"Removed entries: {len(removed)}\n"
+        + "\n".join(str(x) for x in removed[:30])
+    )
+
 
 async def _auto_one(context, key, today):
     v = shop["auto"].get(key)
@@ -4448,7 +4518,7 @@ OWNER_MENU = ADMIN_MENU + [
 ]
 
 async def setup_command_menu(app):
-    """'/' চাপলে যে মেনু আসে — /myrefer সবার উপরে"""
+    """'/' dabane par jo menu aata hai — /myrefer sabse upar"""
     try:
         await app.bot.set_my_commands([BotCommand(c, d) for c, d in USER_MENU])
     except Exception as e:
@@ -4458,7 +4528,7 @@ async def setup_command_menu(app):
             menu = OWNER_MENU if is_owner(aid) else USER_MENU + [("cancel", "Cancel")]
             await app.bot.set_my_commands([BotCommand(c, d) for c, d in menu],
                                           scope=BotCommandScopeChat(chat_id=aid))
-        except Exception as e:      # এডমিন আগে বটে /start না দিলে এটা ফেল করে — সমস্যা নেই
+        except Exception as e:      # admin ne pehle bot mein /start na kiya ho to ye fail hota hai — koi issue nahi
             logger.warning(f"admin menu {aid}: {e}")
 
 # ══════════════════════════════════════════════════
@@ -4482,11 +4552,11 @@ def main():
     term.set_clock(print_banner())
     term.start(); refresh_status()
 
-    # বড় কানেকশন পুল: একসাথে অনেক ইউজারের মেসেজ/এডিট পাঠাতে "Pool timeout" হবে না
+    # bada connection pool: ek saath kai users ke messages/edits bhejne par "Pool timeout" nahi hoga
     req = HTTPXRequest(connection_pool_size=256, pool_timeout=10.0,
                        connect_timeout=15.0, read_timeout=20.0, write_timeout=20.0)
     bot = AddGroupBot(token=BOT_TOKEN, request=req)
-    # concurrent_updates: আগে একজনের লাইক শেষ না হওয়া পর্যন্ত বাকি সবাই লাইনে দাঁড়িয়ে থাকত
+    # concurrent_updates: pehle ek user ka like complete hone tak baaki sab line mein wait karte the
     app = (Application.builder().bot(bot).post_init(post_init)
            .concurrent_updates(256).build())
 
@@ -4508,7 +4578,7 @@ def main():
         app.job_queue.run_repeating(auto_tick, interval=60, first=20,
                                     job_kwargs={"misfire_grace_time": 60, "coalesce": True})
 
-    # muted গ্রুপ আগে ফিল্টার (সবার আগে চলে)
+    # muted groups pehle filter hote hain (sabse pehle chalta hai)
     app.add_handler(TypeHandler(Update, mute_gate), group=-1)
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, photo_wait_handler), group=-2)
 
@@ -4520,10 +4590,12 @@ def main():
     app.add_handler(CommandHandler("apireset", apireset_cmd))
     app.add_handler(CommandHandler("myrefer", myrefer_cmd))
     app.add_handler(CommandHandler("myshop", myshop_cmd))
+    app.add_handler(CommandHandler("premiumlist", owner_only(premiumlist_cmd)))
+    app.add_handler(CommandHandler("premiumrm", owner_only(premiumrm_cmd)))
     app.add_handler(CommandHandler("autolike_result_off", autolike_result_off_cmd))
     app.add_handler(CommandHandler("autolike_result_on", autolike_result_on_cmd))
     app.add_handler(CommandHandler("bal", bal_cmd))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, gift_input), group=-2)   # আলাদা group: mute_gate (-1) ও বাকি হ্যান্ডলারের সঙ্গে ধাক্কা লাগে না
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, gift_input), group=-2)   # alag group: mute_gate (-1) aur baaki handlers ke saath conflict nahi hota
     app.add_handler(CallbackQueryHandler(bal_callback, pattern=r"^bal:"))
     app.add_handler(CommandHandler("leaderboard", leaderboard_cmd))
     app.add_handler(CommandHandler("all_user_refer", owner_only(all_user_refer_cmd)))
