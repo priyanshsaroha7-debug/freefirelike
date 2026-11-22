@@ -2397,41 +2397,162 @@ async def _vlike(update, context, api_idx):
         _inflight.discard(uid)
 
 async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/max <uid> — owner only. Likes come from the Premium APIs (PREMIUM-1, then PREMIUM-2)."""
-    uid = update.effective_user.id
-    if not is_owner(uid): return                      # silent for everybody else
+    """/max <uid> — owner-only combined ERIX max likes."""
+    owner_id = update.effective_user.id
+    if not is_owner(owner_id):
+        return
+
     if len(context.args) != 1 or not context.args[0].isdigit():
-        await reply(update, "❌ Usage: `/max <uid>`\nExample: `/max 12345678`"); return
+        await reply(update, "❌ Usage: `/max <uid>`")
+        return
+
     target = context.args[0]
-    if uid in _inflight:
-        await reply(update, "⏳ Your previous request is still running, please wait."); return
-    _inflight.add(uid)
+    region = DEFAULT_LIKE_REGION
+
+    if not uid_format_ok(target):
+        await reply(update, fmt_invalid_uid(target, region))
+        return
+
+    if owner_id in _inflight:
+        await reply(update, "⏳ Your previous request is still running.")
+        return
+
+    selected = [
+        a for a in APIS
+        if a.get("name") in ("API-1", "API-2", "API-3")
+    ]
+    selected.sort(key=lambda a: a.get("num", 99))
+
+    if not selected:
+        await reply(update, "❌ No public APIs configured (API-1/2/3).")
+        return
+
+    _inflight.add(owner_id)
+    proc = None
+
     try:
         proc = await update.effective_message.reply_text(
-            f"⚡ *𝗠𝗔𝗫 𝗟𝗜𝗞𝗘 𝗘𝗡𝗚𝗜𝗡𝗘*\n{LINE}\n🆔 UID: `{target}`\n🌐 Server: `ind`\n⏳ Sending request to the Premium API...",
-            parse_mode=ParseMode.MARKDOWN)
-        data = await call_premium_apis(DEFAULT_LIKE_REGION, target)
-        if data.get("status") == 1:
-            text = (f"⚡ *𝗠𝗔𝗫 𝗟𝗜𝗞𝗘 𝗦𝗨𝗖𝗖𝗘𝗦𝗦*\n{LINE}\n"
-                    f"👤 Name: *{md_escape(data.get('PlayerNickname', 'Unknown'))}*\n"
-                    f"🆔 UID: `{data.get('UID', target)}`\n🌐 Server: *ind*\n{LINE}\n"
-                    f"📊 Before: *{data.get('LikesbeforeCommand', 0)}*\n"
-                    f"💎 Added: *+{data.get('LikesGivenByAPI', 0)}*\n"
-                    f"🔥 After: *{data.get('LikesafterCommand', 0)}*\n{LINE}\n"
-                    f"🔌 Source: *{data.get('used_api', 'Premium API')}*")
-            await safe_edit(proc, text)
+            f"⚡ *𝗘𝗥𝗜𝗫 𝗠𝗔𝗫 𝗟𝗜𝗞𝗘*\n{LINE}\n"
+            f"🆔 UID: `{target}`\n"
+            f"🌍 Region: *{region.upper()}*\n"
+            f"⏳ Processing 3 APIs...",
+            parse_mode=ParseMode.MARKDOWN
+        )
+
+        results = {}
+        total = 0
+        session = get_api_session()
+
+        for api in selected:
+            name, info, raw = await _call_one_api(
+                session, api, region, target
+            )
+            results[name] = (info, raw)
+            if info.get("status") == "ok":
+                total += _to_int(info.get("likes"))
+
+        raw_data = [
+            raw for name, (info, raw) in results.items()
+            if isinstance(raw, dict)
+        ]
+
+        def first_value(keys, default="Unknown"):
+            for item in raw_data:
+                for key in keys:
+                    value = item.get(key)
+                    if value not in (None, ""):
+                        return value
+            return default
+
+        name = md_escape(str(first_value(
+            ("PlayerNickname", "Nickname", "nickname", "name")
+        )))
+        level = first_value(
+            ("Level", "PlayerLevel", "level", "player_level")
+        )
+        response_region = first_value(
+            ("Region", "region"), region
+        )
+
+        successful_raw = [
+            raw for api_name, (info, raw) in results.items()
+            if info.get("status") == "ok" and isinstance(raw, dict)
+        ]
+        before = (
+            successful_raw[0].get("LikesbeforeCommand", "Unknown")
+            if successful_raw else "Unknown"
+        )
+        after = (
+            successful_raw[-1].get("LikesafterCommand", "Unknown")
+            if successful_raw else "Unknown"
+        )
+
+        api_lines = []
+        for api_name in ("API-1", "API-2", "API-3"):
+            if api_name not in results:
+                api_lines.append(f"• {api_name}: Not configured")
+                continue
+
+            info, raw = results[api_name]
+            if info.get("status") == "ok":
+                api_lines.append(
+                    f"• {api_name}: +{_to_int(info.get('likes'))} Likes"
+                )
+            elif info.get("status") == "quota":
+                api_lines.append(f"• {api_name}: Limit reached")
+            elif info.get("status") == "invalid_uid":
+                api_lines.append(f"• {api_name}: Invalid UID")
+            else:
+                api_lines.append(
+                    f"• {api_name}: Failed ({info.get('error', 'Error')})"
+                )
+
+        if total > 0:
+            message = (
+                f"⚡ *𝗘𝗥𝗜𝗫 𝗠𝗔𝗫 𝗟𝗜𝗞𝗘 𝗦𝗨𝗖𝗖𝗘𝗦𝗦*\n{LINE}\n"
+                f"👤 Name: *{name}*\n"
+                f"🆔 UID: `{target}`\n"
+                f"🏆 Level: *{level}*\n"
+                f"🌍 Region: *{str(response_region).upper()}*\n"
+                f"{LINE}\n"
+                f"📊 *API-WISE LIKES*\n"
+                + "\n".join(api_lines)
+                + f"\n{LINE}\n"
+                f"💎 Total Added: *+{total} Likes*\n"
+                f"📈 Before: *{before}*\n"
+                f"🔥 After: *{after}*"
+            )
+            await safe_edit(proc, message)
             await react(update, "🎉")
-        elif data.get("status") == 2:
-            await safe_edit(proc, f"⏰ *𝗣𝗥𝗘𝗠𝗜𝗨𝗠 𝗔𝗣𝗜 𝗟𝗜𝗠𝗜𝗧 𝗥𝗘𝗔𝗖𝗛𝗘𝗗*\n{LINE}\nNo more likes can be sent to this UID right now.")
+
+        elif results and all(
+            info.get("status") == "invalid_uid"
+            for info, raw in results.values()
+        ):
+            await safe_edit(proc, fmt_invalid_uid(target, region))
             await react(update, "😐")
+
         else:
-            await safe_edit(proc, fmt_error(md_escape(data.get("error", "Unknown error"))))
+            message = (
+                f"⚠️ *𝗘𝗥𝗜𝗫 𝗠𝗔𝗫 𝗟𝗜𝗞𝗘*\n{LINE}\n"
+                f"🆔 UID: `{target}`\n"
+                f"🌍 Region: *{region.upper()}*\n"
+                + "\n".join(api_lines)
+                + f"\n{LINE}\n❌ Total Added: *0 Likes*"
+            )
+            await safe_edit(proc, message)
             await react(update, "😐")
+
+    except asyncio.CancelledError:
+        raise
     except Exception as exc:
         logger.warning("/max command failed: %s", exc.__class__.__name__)
-        await reply(update, "❌ The /max request could not be completed.")
+        if proc is not None:
+            await safe_edit(proc, "❌ /max request failed.")
+        else:
+            await reply(update, "❌ /max request failed.")
     finally:
-        _inflight.discard(uid)
+        _inflight.discard(owner_id)
 
 # ══════════════════════════════════════════════════
 #  PUBLIC ADMIN
