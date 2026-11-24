@@ -724,7 +724,7 @@ async def _call_one_api(session, api, region, uid):
     try:
         async with session.get(
                 f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, "region": region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=API_TIMEOUT, connect=3)) as r:
             if r.status != 200:
                 _api_down[name] = _time.time() + API_DOWN_SECS
@@ -1078,7 +1078,7 @@ async def _call_one_api_t(session, api, region, uid, total):
     name = api["name"]
     try:
         async with session.get(f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, "region": region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=total, connect=5)) as r:
             if r.status != 200:
                 return name, {"status": "error", "likes": 0, "error": f"HTTP {r.status}"}, None
@@ -1106,7 +1106,7 @@ async def call_all_four_apis(region, uid):
         try:
             async with session.get(
                 f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, "region": region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=15, connect=5),
             ) as resp:
                 if resp.status != 200:
@@ -2240,6 +2240,9 @@ async def v2like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def v3like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _vlike(update, context, 2)
 
+async def v4like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _vlike(update, context, 3)
+
 async def _vlike(update, context, api_idx):
     uid = update.effective_user.id
     chat = update.effective_chat
@@ -2419,12 +2422,12 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     selected = [
         a for a in APIS
-        if a.get("name") in ("API-1", "API-2", "API-3")
+        if a.get("name") in ("API-1", "API-2", "API-3", "API-4")
     ]
     selected.sort(key=lambda a: a.get("num", 99))
 
     if not selected:
-        await reply(update, "❌ No public APIs configured (API-1/2/3).")
+        await reply(update, "❌ No public APIs configured (API-1/2/3/4).")
         return
 
     _inflight.add(owner_id)
@@ -2510,7 +2513,7 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
         api_lines = []
-        for api_name in ("API-1", "API-2", "API-3"):
+        for api_name in ("API-1", "API-2", "API-3", "API-4"):
             if api_name not in results:
                 api_lines.append(f"• {api_name}: Not configured")
                 continue
@@ -2575,6 +2578,7 @@ async def max_like_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await reply(update, "❌ /max request failed.")
     finally:
         _inflight.discard(owner_id)
+
 
 
 # ══════════════════════════════════════════════════
@@ -4606,6 +4610,7 @@ def main():
     app.add_handler(CommandHandler("v1", v1like_cmd))
     app.add_handler(CommandHandler("v2", v2like_cmd))
     app.add_handler(CommandHandler("v3", v3like_cmd))
+    app.add_handler(CommandHandler("v4", v4like_cmd))
     app.add_handler(CommandHandler("max", max_like_cmd))
     app.add_handler(CommandHandler("restart", restart_cmd))
     app.add_handler(CommandHandler("next_api", next_api_cmd))
