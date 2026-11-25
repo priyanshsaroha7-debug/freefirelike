@@ -724,7 +724,7 @@ async def _call_one_api(session, api, region, uid):
     try:
         async with session.get(
                 f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, ("server_name" if name in ("API-1", "API-4") else "region"): region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=API_TIMEOUT, connect=3)) as r:
             if r.status != 200:
                 _api_down[name] = _time.time() + API_DOWN_SECS
@@ -1078,7 +1078,7 @@ async def _call_one_api_t(session, api, region, uid, total):
     name = api["name"]
     try:
         async with session.get(f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, ("server_name" if name in ("API-1", "API-4") else "region"): region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=total, connect=5)) as r:
             if r.status != 200:
                 return name, {"status": "error", "likes": 0, "error": f"HTTP {r.status}"}, None
@@ -1106,7 +1106,7 @@ async def call_all_four_apis(region, uid):
         try:
             async with session.get(
                 f"{api['url']}like",
-                params={"key": api["key"], "uid": uid, ("server_name" if name in ("API-1", "API-4") else "region"): region},
+                params={"key": api["key"], "uid": uid, ("server_name" if name == "API-4" else "region"): region},
                 timeout=aiohttp.ClientTimeout(total=15, connect=5),
             ) as resp:
                 if resp.status != 200:
